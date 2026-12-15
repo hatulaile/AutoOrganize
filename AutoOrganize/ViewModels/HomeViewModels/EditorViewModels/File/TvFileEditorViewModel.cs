@@ -47,7 +47,7 @@ public partial class TvFileEditorViewModel
         set => Request?.SeasonNumber = value ?? -1;
     }
 
-    public long? Episode
+    public int? Episode
     {
         get => Request?.EpisodeNumber is not -1 ? Request?.EpisodeNumber : null;
         set => Request?.EpisodeNumber = value ?? -1;
@@ -174,7 +174,7 @@ public partial class TvFileEditorViewModel
                 TvParseResult parseResult = _nameParserService.ParseTv(fileNode.FullPath);
                 parseResult.Season ??= 1;
                 int? season = Season ?? parseResult.Season;
-                long? episode = Episode ?? parseResult.Episode;
+                int? episode = Episode ?? parseResult.Episode;
                 if (season is null || episode is null)
                     continue;
 
@@ -256,7 +256,7 @@ public partial class TvFileEditorViewModel
                     TvParseResult parseResult = _nameParserService.ParseTv(fileNode.FullPath);
                     parseResult.Season ??= 1;
                     int? season = Season ?? parseResult.Season;
-                    long? episode = Episode ?? parseResult.Episode;
+                    int? episode = Episode ?? parseResult.Episode;
                     if (season is null || episode is null)
                         continue;
 

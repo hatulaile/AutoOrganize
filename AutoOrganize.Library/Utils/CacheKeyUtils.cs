@@ -2,7 +2,7 @@ namespace AutoOrganize.Library.Utils;
 
 public static class CacheKeyUtils
 {
-    public static string GetEpisode(string seriesName, int seasonNumber, long episodeNumber)
+    public static string GetEpisode(string seriesName, int seasonNumber, int episodeNumber)
     {
         return $"{GetSeason(seriesName, seasonNumber)}_{episodeNumber}";
     }

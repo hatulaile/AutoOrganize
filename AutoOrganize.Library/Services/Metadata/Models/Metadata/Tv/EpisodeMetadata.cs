@@ -19,7 +19,7 @@ public sealed class EpisodeMetadata :
 
     public int? SeasonNumber => Season?.SeasonNumber;
 
-    public long? EpisodeNumber { get; set; }
+    public int? EpisodeNumber { get; set; }
 
     SeasonMetadata? IChildOf<EpisodeMetadata, SeasonMetadata>.Parent
     {

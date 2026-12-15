@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Specialized;
 using System.Linq;
+using AsyncImageLoader.Core.Pipeline;
 using AsyncImageLoader.Loaders;
 using AutoOrganize.Library.Services.FileTransferBatchServices;
 using AutoOrganize.Library.Services.Metadata.Models.Metadata.Abstractions;
@@ -74,8 +75,8 @@ public partial class FileTransferResultViewModel : SubNavigateViewModelBase,
         _logger.LogDebug("导航到文件选择页面");
         _navigationService.Replace<SelectFilesViewModel>(this);
 
-        if (AsyncImageLoader.ImageLoader.AsyncImageLoader is RamCachedWebImageLoader ram)
-            ram.ClearRamCache();
+        if (AsyncImageLoader.ImageLoader.AsyncImageLoader is ImageLoaderPipeline ram)
+            ram.ClearMemoryCache();
     }
 
     [RelayCommand]

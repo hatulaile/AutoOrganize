@@ -10,7 +10,7 @@ public sealed class TvParseResult : IParseResult<TvParseResult>
 
     public int? Season { get; set; }
 
-    public long? Episode { get; set; }
+    public int? Episode { get; set; }
 
     public void Complement(TvParseResult other)
     {

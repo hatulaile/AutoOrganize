@@ -16,7 +16,7 @@ public sealed class EpisodeMetadataRequest :
 
     public int SeasonNumber { get; set; }
 
-    public long EpisodeNumber { get; set; }
+    public int EpisodeNumber { get; set; }
 
     public string? Language { get; set; }
 

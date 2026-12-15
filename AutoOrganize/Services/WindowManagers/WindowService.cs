@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
 using Avalonia.Controls;
@@ -20,6 +21,7 @@ public partial class WindowService : IWindowService, IWindowProvider
 
     public IReadOnlyList<Window> Windows => (IReadOnlyList<Window>)_windowByViewModel.Values;
 
+    [SuppressMessage("Usage", "AVA2003:ApplicationLifetime is cast without a type check", Justification = "毕竟都是 WindowService 了，那肯定不会有非 Desktop 的使用这个")]
     private Window MainWindow
     {
         get

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
+using AsyncImageLoader.Core.Pipeline;
 using AsyncImageLoader.Loaders;
 using AutoOrganize.Library.Models;
 using AutoOrganize.Library.Services.Metadata.Models.Metadata.Abstractions;
@@ -78,8 +79,8 @@ public sealed partial class MetadataEditorViewModel : SubNavigateViewModelBase, 
         _logger.LogDebug("返回文件选择页");
         _navigationService.Replace<SelectFilesViewModel>(this);
 
-        if (AsyncImageLoader.ImageLoader.AsyncImageLoader is RamCachedWebImageLoader ram)
-            ram.ClearRamCache();
+        if (AsyncImageLoader.ImageLoader.AsyncImageLoader is ImageLoaderPipeline ram)
+            ram.ClearMemoryCache();
     }
 
     public bool CanNext()

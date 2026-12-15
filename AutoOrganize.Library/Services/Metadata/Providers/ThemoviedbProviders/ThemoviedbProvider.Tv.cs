@@ -106,7 +106,7 @@ public sealed partial class ThemoviedbProvider
             if (episode is null) return null;
 
             StillImages? images = await Client.GetTvEpisodeImagesAsync(tvId.Value, request.SeasonNumber,
-                (int)request.EpisodeNumber, request.ImageLanguages, null, token).ConfigureAwait(false);
+                request.EpisodeNumber, request.ImageLanguages, null, token).ConfigureAwait(false);
             var metadata = TvEpisodeToMetadata(episode, images);
             _cache.Set(cacheKey, metadata, CacheTime);
             return metadata;
