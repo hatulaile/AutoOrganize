@@ -22,7 +22,7 @@ public sealed class MetadataService : IMetadataService, IMetadataFetchService
         _providerService = providerService;
         _flightCoordinator = flightCoordinator;
         _logger = logger;
-        _metadataCache = new MemoryCache(new MemoryCacheOptions());
+        _metadataCache = MetadataCachePolicy.CreateCache();
     }
 
     public async Task<TResult[]?> SearchResultsAsync<TRequest, TResult>(TRequest request,
@@ -166,7 +166,7 @@ public sealed class MetadataService : IMetadataService, IMetadataFetchService
         {
             if (_metadataCache.TryGetValue(name, out _))
                 continue;
-            _metadataCache.Set(name, results, TimeSpan.FromMinutes(5L));
+            _metadataCache.Set(name, results, MetadataCachePolicy.ShortLived);
         }
     }
 
@@ -201,8 +201,8 @@ public sealed class MetadataService : IMetadataService, IMetadataFetchService
         ILease? lease;
         do
         {
-            if (!ignoreCache && GetCachedMetadata<TResult>(cacheNames) is { } result)
-                return result;
+            if (!ignoreCache && GetCachedMetadata<TResult>(cacheNames) is { } cached)
+                return cached.Value;
 
             (bool acquired, lease) =
                 await _flightCoordinator.AcquireAsync(request.GetCacheNames(), token).ConfigureAwait(false);
@@ -300,7 +300,7 @@ public sealed class MetadataService : IMetadataService, IMetadataFetchService
         do
         {
             if (!ignoreCache && GetCachedMetadata<TResult>(cacheNames) is { } cached)
-                return cached;
+                return cached.Value;
 
             (bool acquired, lease) =
                 await _flightCoordinator.AcquireAsync(cacheNames, token).ConfigureAwait(false);
@@ -337,8 +337,8 @@ public sealed class MetadataService : IMetadataService, IMetadataFetchService
         ILease? lease;
         do
         {
-            if (!ignoreCache && GetCachedMetadata<TResult>(cacheNames) is { } result)
-                return result;
+            if (!ignoreCache && GetCachedMetadata<TResult>(cacheNames) is { } cached)
+                return cached.Value;
 
             (bool acquired, lease) =
                 await _flightCoordinator.AcquireAsync(cacheNames, token).ConfigureAwait(false);
@@ -376,7 +376,7 @@ public sealed class MetadataService : IMetadataService, IMetadataFetchService
         string[] identityKeys = [.. result.GetIdentityKeys()];
         if (identityKeys.Length == 0)
         {
-            TryCacheMetadata(requestCacheNames, result);
+            TryCacheMetadata(requestCacheNames, new CachedMetadata<TResult>(result));
             return result;
         }
 
@@ -384,11 +384,11 @@ public sealed class MetadataService : IMetadataService, IMetadataFetchService
         do
         {
             var existing = GetCachedMetadata<TResult>(identityKeys);
-            if (existing is not null)
+            if (existing is {} cachedMetadata)
             {
-                TryCacheMetadata(identityKeys, existing);
-                TryCacheMetadata(requestCacheNames, existing);
-                return existing;
+                TryCacheMetadata(identityKeys, cachedMetadata);
+                TryCacheMetadata(requestCacheNames, cachedMetadata);
+                return cachedMetadata.Value;
             }
 
             (bool acquired, identityLease) = await _flightCoordinator
@@ -399,8 +399,9 @@ public sealed class MetadataService : IMetadataService, IMetadataFetchService
 
         try
         {
-            TryCacheMetadata(identityKeys, result);
-            TryCacheMetadata(requestCacheNames, result);
+            var entry = new CachedMetadata<TResult>(result);
+            TryCacheMetadata(identityKeys, entry);
+            TryCacheMetadata(requestCacheNames, entry);
             return result;
         }
         finally
@@ -409,26 +410,44 @@ public sealed class MetadataService : IMetadataService, IMetadataFetchService
         }
     }
 
-    private TResult? GetCachedMetadata<TResult>(IEnumerable<string> cacheNames)
+    private CachedMetadata<TResult>? GetCachedMetadata<TResult>(IEnumerable<string> cacheNames)
         where TResult : IMetadataResult<TResult>
     {
         foreach (string cacheName in cacheNames)
         {
-            if (_metadataCache.TryGetValue(cacheName, out TResult? cached))
+            if (_metadataCache.TryGetValue(cacheName, out CachedMetadata<TResult>? cached))
                 return cached;
         }
 
-        return default;
+        return null;
     }
 
-    private void TryCacheMetadata<TResult>(IEnumerable<string> cacheNames, TResult result)
+    private void TryCacheMetadata<TResult>(IEnumerable<string> cacheNames, CachedMetadata<TResult> entry)
         where TResult : IMetadataResult<TResult>
     {
         foreach (string name in cacheNames)
         {
             if (_metadataCache.TryGetValue(name, out _))
                 continue;
-            _metadataCache.Set(name, result);
+            _metadataCache.Set(name, entry, entry.Options);
         }
+    }
+
+    private readonly struct CachedMetadata<TResult>
+    {
+        public CachedMetadata(TResult value)
+        {
+            Value = value;
+            Options = MetadataCachePolicy.CreateDetailOptions();
+        }
+
+        public CachedMetadata(TResult value, MemoryCacheEntryOptions options)
+        {
+            Value = value;
+            Options = options;
+        }
+
+        public TResult Value { get; }
+        public MemoryCacheEntryOptions Options { get; }
     }
 }

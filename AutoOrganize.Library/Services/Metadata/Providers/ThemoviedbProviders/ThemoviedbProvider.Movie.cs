@@ -80,7 +80,7 @@ public sealed partial class ThemoviedbProvider
             ImagesWithId? images = await Client.GetMovieImagesAsync(movieId, request.ImageLanguages, null, token)
                 .ConfigureAwait(false);
             (Movie movie, ImagesWithId? images) metadata = (movie, images);
-            _cache.Set(cacheKey, metadata, CacheTime);
+            _cache.Set(cacheKey, metadata, MetadataCachePolicy.ShortLived);
             return metadata;
         }
         finally
@@ -118,7 +118,7 @@ public sealed partial class ThemoviedbProvider
 
             var results = container?.Results;
             if (results is { Count: > 0 })
-                _cache.Set(cacheKey, results, CacheTime);
+                _cache.Set(cacheKey, results, MetadataCachePolicy.ShortLived);
 
             return results ?? [];
         }

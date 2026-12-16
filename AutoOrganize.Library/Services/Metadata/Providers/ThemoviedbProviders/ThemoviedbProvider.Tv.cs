@@ -65,7 +65,7 @@ public sealed partial class ThemoviedbProvider
             PosterImages? images = await Client.GetTvSeasonImagesAsync(tvId.Value, request.SeasonNumber,
                 request.ImageLanguages, null, token).ConfigureAwait(false);
             var metadata = TvSeasonToMetadata(season, images);
-            _cache.Set(cacheKey, metadata, CacheTime);
+            _cache.Set(cacheKey, metadata, MetadataCachePolicy.ShortLived);
             return metadata;
         }
         finally
@@ -108,7 +108,7 @@ public sealed partial class ThemoviedbProvider
             StillImages? images = await Client.GetTvEpisodeImagesAsync(tvId.Value, request.SeasonNumber,
                 request.EpisodeNumber, request.ImageLanguages, null, token).ConfigureAwait(false);
             var metadata = TvEpisodeToMetadata(episode, images);
-            _cache.Set(cacheKey, metadata, CacheTime);
+            _cache.Set(cacheKey, metadata, MetadataCachePolicy.ShortLived);
             return metadata;
         }
         finally
@@ -150,7 +150,7 @@ public sealed partial class ThemoviedbProvider
             ImagesWithId? images = await Client.GetTvShowImagesAsync(tvId.Value, request.ImageLanguages, null, token)
                 .ConfigureAwait(false);
             (TvShow, ImagesWithId?) metadata = (tvShow, images);
-            _cache.Set(cacheKey, metadata, CacheTime);
+            _cache.Set(cacheKey, metadata, MetadataCachePolicy.ShortLived);
             return metadata;
         }
         finally
@@ -187,7 +187,7 @@ public sealed partial class ThemoviedbProvider
             List<SearchTv>? searchTvs = container?.Results;
 
             if (searchTvs is { Count: > 0 })
-                _cache.Set(cacheKey, searchTvs, CacheTime);
+                _cache.Set(cacheKey, searchTvs, MetadataCachePolicy.ShortLived);
 
             return searchTvs ?? [];
         }

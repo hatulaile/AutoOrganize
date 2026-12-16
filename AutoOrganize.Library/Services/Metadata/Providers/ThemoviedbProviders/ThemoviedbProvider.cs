@@ -38,8 +38,7 @@ public sealed partial class ThemoviedbProvider :
 
     private readonly SemaphoreSlim _semaphoreSlim = new(1);
 
-    private static readonly TimeSpan CacheTime = TimeSpan.FromMinutes(5);
-    private readonly IMemoryCache _cache = new MemoryCache(new MemoryCacheOptions());
+    private readonly IMemoryCache _cache = MetadataCachePolicy.CreateCache();
 
     public ThemoviedbProviderInfo Info { get; }
     public ThemoviedbProviderConfig Config { get; }
