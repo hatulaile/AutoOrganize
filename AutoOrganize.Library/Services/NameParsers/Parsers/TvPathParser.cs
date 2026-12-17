@@ -67,10 +67,27 @@ public sealed class TvPathParser : INameParserStrategy<TvParseResult>
             break;
         }
 
-        if (isFile) directoryPath = Path.GetFileNameWithoutExtension(directoryPath);
+        if (isFile)
+        {
+            directoryPath = Path.GetFileNameWithoutExtension(directoryPath);
+            ExtractTags(directoryPath, target.File);
+        }
 
         if (string.IsNullOrWhiteSpace(target.Title))
             target.Title = CleanTitle(directoryPath);
+    }
+
+    private static void ExtractTags(string fileName, SourceFile file)
+    {
+        foreach (var match in ParserOptions.FileNameTagRegex.EnumerateMatches(fileName))
+        {
+            var tag = fileName.AsSpan(match.Index, match.Length);
+            var value = tag[1..^1].Trim();
+            if (value.IsEmpty)
+                continue;
+
+            file.AddTags(new FileNameTag(value.ToString()));
+        }
     }
 
     private string CleanTitle(string title)

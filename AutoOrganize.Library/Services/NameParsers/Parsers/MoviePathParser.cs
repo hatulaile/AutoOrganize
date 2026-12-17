@@ -38,10 +38,27 @@ public sealed class MoviePathParser : INameParserStrategy<MovieParseResult>
             break;
         }
 
-        if (isFile) name = Path.GetFileNameWithoutExtension(name);
+        if (isFile)
+        {
+            name = Path.GetFileNameWithoutExtension(name);
+            ExtractTags(name, target.File);
+        }
 
         if (string.IsNullOrWhiteSpace(target.Title))
             target.Title = CleanTitle(name);
+    }
+
+    private static void ExtractTags(string fileName, SourceFile file)
+    {
+        foreach (var match in ParserOptions.FileNameTagRegex.EnumerateMatches(fileName))
+        {
+            var tag = fileName.AsSpan(match.Index, match.Length);
+            var value = tag[1..^1].Trim();
+            if (value.IsEmpty)
+                continue;
+
+            file.AddTags(new FileNameTag(value.ToString()));
+        }
     }
 
     private string CleanTitle(string title)

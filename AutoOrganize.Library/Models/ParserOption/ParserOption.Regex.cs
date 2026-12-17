@@ -45,6 +45,9 @@ public sealed partial class ParserOptions
     [GeneratedRegex(@"(?<!\d)(?<year>(?:19|20)\d{2})(?!\d|×|x)", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
     private static partial Regex YearRegex { get; }
 
+    [GeneratedRegex(@"\[[^\[\]]*\]|\([^()]*\)|（[^（）]*）")]
+    internal static partial Regex FileNameTagRegex { get; }
+
     [GeneratedRegex(@"\[.*?\]")]
     public static partial Regex CleanRegex1 { get; }
 

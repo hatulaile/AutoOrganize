@@ -1,4 +1,5 @@
-﻿using AutoOrganize.Library.Models;
+﻿using System.Text.RegularExpressions;
+using AutoOrganize.Library.Models;
 using AutoOrganize.Library.Services.NameParsers;
 using AutoOrganize.Library.Services.NameParsers.Parsers;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -51,6 +52,8 @@ public class TvPathParserTest
         Assert.Equal(2023, result.Year);
         Assert.Equal(2, result.Season);
         Assert.Equal(1, result.Episode);
+        Assert.NotNull(result.File.AdditionalInfo);
+        Assert.Equal("字幕组", Assert.Single(result.File.AdditionalInfo.Tags).Tag);
     }
 
     [Fact]
@@ -61,6 +64,61 @@ public class TvPathParserTest
         Assert.True(result.IsComplete(requireAll: true));
         Assert.Equal("电影", result.Title);
         Assert.Equal(2024, result.Year);
+    }
+
+    [Fact]
+    public void Parse_WithBracketedEpisode_KeepsOnlyFileTags()
+    {
+        var result = _parser.ParseTv("[XXX] [1] XXXX.mp4");
+
+        Assert.Equal("XXXX", result.Title);
+        Assert.Equal(1, result.Episode);
+        Assert.NotNull(result.File.AdditionalInfo);
+        Assert.Equal("XXX", Assert.Single(result.File.AdditionalInfo.Tags).Tag);
+    }
+
+    [Fact]
+    public void Parse_WithMixedTags_TrimsAndDeduplicatesAcrossBracketStyles()
+    {
+        var result = _parser.ParseTv(Path.Combine("[目录]",
+            "[ 字幕组 ] (简中) 剧名 [S02E03] [2024] （双语） [1080P] [HEVC] [10bit] [字幕组] [1080p] (1080p).mkv"));
+
+        Assert.Equal("剧名", result.Title);
+        Assert.Equal(2, result.Season);
+        Assert.Equal(3, result.Episode);
+        Assert.Equal(2024, result.Year);
+        Assert.NotNull(result.File.AdditionalInfo);
+        Assert.Equal(["字幕组", "简中", "双语", "1080P", "HEVC", "10bit"],
+            result.File.AdditionalInfo.Tags.Select(tag => tag.Tag));
+    }
+
+    [Theory]
+    [InlineData("剧名.S01E01.mp4")]
+    [InlineData("[S01] [01] 剧名 [] ( ) （）.mp4")]
+    public void Parse_WithoutRemainingTags_ReturnsNoAdditionalInfo(string fileName)
+    {
+        Assert.Null(_parser.ParseTv(fileName).File.AdditionalInfo);
+    }
+
+    [Fact]
+    public void ParseTv_WithNumericTag_KeepsNumberNotUsedAsEpisode()
+    {
+        var result = _parser.ParseTv("[888] 剧名 [02].mkv");
+
+        Assert.Equal(2, result.Episode);
+        Assert.NotNull(result.File.AdditionalInfo);
+        Assert.Equal("888", Assert.Single(result.File.AdditionalInfo.Tags).Tag);
+    }
+
+    [Fact]
+    public void ParseMovie_WithMixedTags_KeepsOnlyNonEmptyFileTagsAfterRemovingYear()
+    {
+        var result = _parser.ParseMovie(Path.Combine("[目录]", "[ 发行组 ] 电影 (2024) [01] ( HEVC ) （hevc） [ ].mkv"));
+
+        Assert.Equal("电影", result.Title);
+        Assert.Equal(2024, result.Year);
+        Assert.NotNull(result.File.AdditionalInfo);
+        Assert.Equal(["发行组", "01", "HEVC"], result.File.AdditionalInfo.Tags.Select(tag => tag.Tag));
     }
 
     [Fact]
@@ -80,6 +138,8 @@ public class TvPathParserTest
         Assert.Equal(2, target.Season);
         Assert.Equal(1, target.Episode);
         Assert.Equal(2024, target.Year);
+        Assert.NotNull(file.AdditionalInfo);
+        Assert.Equal(["A", "HEVC"], file.AdditionalInfo.Tags.Select(tag => tag.Tag));
     }
 
     [Fact]
@@ -140,9 +200,27 @@ public class TvPathParserTest
     }
 
     [Fact]
+    public void Parse_WithTwoStrategies_MergesTagsAndKeepsFirstYear()
+    {
+        var options = new ParserOptions();
+        options.YearRegexes[0] = new Regex(@"(?<year>2024)");
+        var parser = new NameParserService(
+            [new TvPathParser(new ParserOptions()), new TvPathParser(options)],
+            NullLogger<NameParserService>.Instance);
+
+        var result = parser.ParseTv("[A] 剧名 [S02E01] [2024] [2025].mp4");
+
+        Assert.Equal(2025, result.Year);
+        Assert.NotNull(result.File.AdditionalInfo);
+        Assert.Equal(["A", "2024", "2025"], result.File.AdditionalInfo.Tags.Select(tag => tag.Tag));
+    }
+
+    [Fact]
     public void Parse_WithExistingFile_ReusesFileAcrossMediaTypesAndRetries()
     {
         var movie = _parser.ParseMovie("[A] 剧名 [HEVC].mp4");
+        var info = movie.File.AdditionalInfo;
+        Assert.NotNull(info);
 
         var first = _parser.ParseTv(movie.File);
         var second = _parser.ParseTv(first.File);
@@ -152,6 +230,48 @@ public class TvPathParserTest
         Assert.Same(movie.File, first.File);
         Assert.Same(first.File, second.File);
         Assert.Same(second.File, retry.File);
+        Assert.Same(info, retry.File.AdditionalInfo);
+        Assert.Equal(["A", "HEVC"], info.Tags.Select(tag => tag.Tag));
+    }
+
+    [Fact]
+    public void Parse_ConcurrentlyOnDifferentFiles_KeepsTagsSeparate()
+    {
+        Parallel.For(0, 64, i =>
+        {
+            var file = new SourceFile($"[组{i}] 剧名 [01] [HEVC] [hevc] [1080P].mp4");
+            _parser.ParseTv(file);
+
+            Assert.NotNull(file.AdditionalInfo);
+            Assert.Equal([$"组{i}", "HEVC", "1080P"], file.AdditionalInfo.Tags.Select(tag => tag.Tag));
+        });
+    }
+
+    [Fact]
+    public void Append_WithNewAndRepeatedTags_ReusesTagList()
+    {
+        var options = new ParserOptions();
+        options.YearRegexes[0] = new Regex(@"(?<year>2024)");
+        var parser = new NameParserService([new TvPathParser(options)], NullLogger<NameParserService>.Instance);
+        var result = _parser.ParseTv("[A] 剧名 [01] [2024] [2025].mp4");
+        Assert.NotNull(result.File.AdditionalInfo);
+        var tags = result.File.AdditionalInfo.Tags;
+
+        parser.Append(result);
+
+        Assert.Same(tags, result.File.AdditionalInfo.Tags);
+        Assert.Equal(["A", "2024", "2025"], tags.Select(tag => tag.Tag));
+    }
+
+    [Fact]
+    public void FileNameTag_EqualityIgnoresCase()
+    {
+        var tag = new FileNameTag("HEVC");
+        var other = new FileNameTag("hevc");
+
+        Assert.Equal(tag, other);
+        Assert.Equal(tag.GetHashCode(), other.GetHashCode());
+        Assert.NotEqual(tag, new FileNameTag("AVC"));
     }
 
     [Fact]
