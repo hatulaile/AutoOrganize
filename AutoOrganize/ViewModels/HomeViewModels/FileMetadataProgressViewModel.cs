@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using AutoOrganize.Library.Exceptions;
+using AutoOrganize.Library.Models;
 using AutoOrganize.Library.Services.Metadata;
 using AutoOrganize.Library.Services.Metadata.Models.Metadata.Abstractions;
 using AutoOrganize.Library.Services.Metadata.Models.MetadataRequest.Movie;
@@ -61,6 +62,29 @@ public sealed partial class FileMetadataProgressViewModel : ViewModelBase, INavi
     public int TotalCount => SuccessCount + FailedCount + CurrentProgress;
 
     public AvaloniaList<FileMetadataProcessingResult> Results { get; } = [];
+
+    public FileMetadataProgressViewModel(INameParserService nameParserService, IMetadataService metadataService,
+        INavigationService navigationService, INotificationServices notificationServices,
+        ILogger<FileMetadataProgressViewModel> logger)
+    {
+        _nameParserService = nameParserService;
+        _metadataService = metadataService;
+        _navigationService = navigationService;
+        _notificationServices = notificationServices;
+        _logger = logger;
+
+        Results.CollectionChanged += (_, args) =>
+        {
+            if (args.NewItems is null)
+                return;
+
+            foreach (FileMetadataProcessingResult info in args.NewItems)
+            {
+                if (info.IsSuccess) SuccessCount++;
+                else FailedCount++;
+            }
+        };
+    }
 
     [RelayCommand]
     public void GoBack()
@@ -135,17 +159,18 @@ public sealed partial class FileMetadataProgressViewModel : ViewModelBase, INavi
     {
         _logger.LogDebug("开始处理文件: {FilePath}, 类型: {Type}", filePath, type);
 
+        var file = new SourceFile(filePath);
         try
         {
-            FileMetadataProcessingResult processingResult = type switch
+            MetadataBase metadata = type switch
             {
-                MetadataType.Movie => await ProcessMovieFileAsync(filePath, token),
-                MetadataType.TvSeries => await ProcessTvFileAsync(filePath, token),
+                MetadataType.Movie => await ProcessMovieFileAsync(file, token),
+                MetadataType.TvSeries => await ProcessTvFileAsync(file, token),
                 MetadataType.None => throw new NotSupportedException("Metadata type cannot be None"),
                 _ => throw new NotSupportedException($"Unsupported metadata type: {type}")
             };
 
-            Results.Add(processingResult);
+            Results.Add(new FileMetadataProcessingResult(file, metadata));
         }
         catch (OperationCanceledException)
         {
@@ -154,21 +179,22 @@ public sealed partial class FileMetadataProgressViewModel : ViewModelBase, INavi
         catch (Exception exception)
         {
             _logger.LogError(exception, "文件处理失败: {FilePath}, 类型: {Type}", filePath, type);
-            Results.Add(new FileMetadataProcessingResult(filePath, exception));
+            Results.Add(new FileMetadataProcessingResult(file, exception));
         }
     }
 
-    private async Task<FileMetadataProcessingResult> ProcessMovieFileAsync(string filePath, CancellationToken token)
+    private async Task<MetadataBase> ProcessMovieFileAsync(SourceFile file, CancellationToken token)
     {
-        var movieParse = _nameParserService.ParseMovie(filePath);
-        if (movieParse is not { Title: { } title })
+        string filePath = file.FileInfo.FullName;
+        var movieParse = _nameParserService.ParseMovie(file);
+        if (!movieParse.IsComplete())
             throw new MetadataParseException(filePath, "movie", "无法解析成一个可用的电影元数据");
 
         var metadata =
             await _metadataService.GetMovieAsync(
                 new MovieMetadataRequest
                 {
-                    Title = title,
+                    Title = movieParse.Title,
                     Year = movieParse.Year,
                     Language = "zh-cn"
                 }, token);
@@ -177,28 +203,25 @@ public sealed partial class FileMetadataProgressViewModel : ViewModelBase, INavi
             throw new MetadataNotFoundException(filePath, "movie", "未找到匹配的电影元数据");
 
         _logger.LogDebug("电影元数据匹配成功: {FilePath} -> {Title}", filePath, metadata.Name);
-        return new FileMetadataProcessingResult(filePath, metadata);
+        return metadata;
     }
 
-    private async Task<FileMetadataProcessingResult> ProcessTvFileAsync(string filePath, CancellationToken token)
+    private async Task<MetadataBase> ProcessTvFileAsync(SourceFile file, CancellationToken token)
     {
-        var tvParse = _nameParserService.ParseTv(filePath);
-
+        string filePath = file.FileInfo.FullName;
+        var tvParse = _nameParserService.ParseTv(file);
         if (tvParse.Season is null)
-        {
             _logger.LogWarning("文件 {FilePath} 未解析到 Season，使用默认第一季.", filePath);
-            tvParse.Season ??= 1;
-        }
 
-        if (tvParse is not { Title: { } title, Season: { } season, Episode: { } episode })
+        if (!tvParse.IsComplete())
             throw new MetadataParseException(filePath, "tv", "无法解析成一个可用的电视元数据");
 
         var metadata = await _metadataService.GetEpisodeAsync(
             new EpisodeMetadataRequest
             {
-                SeriesName = title,
-                SeasonNumber = season,
-                EpisodeNumber = episode,
+                SeriesName = tvParse.Title,
+                SeasonNumber = tvParse.Season ?? 1,
+                EpisodeNumber = tvParse.Episode.Value,
                 Language = "zh-cn",
             }, token);
 
@@ -208,7 +231,7 @@ public sealed partial class FileMetadataProgressViewModel : ViewModelBase, INavi
         _logger.LogDebug("电视元数据匹配成功: {SeriesName} ({Year}) - {SeasonName} - {EpisodeName}", metadata.Series?.Name,
             metadata.AirDate?.Year,
             metadata.Season?.Name, metadata.Name);
-        return new FileMetadataProcessingResult(filePath, metadata);
+        return metadata;
     }
 
     private static IEnumerable<string> GetFiles(IEnumerable<string> paths)
@@ -264,28 +287,5 @@ public sealed partial class FileMetadataProgressViewModel : ViewModelBase, INavi
     ~FileMetadataProgressViewModel()
     {
         Dispose(false);
-    }
-
-    public FileMetadataProgressViewModel(INameParserService nameParserService, IMetadataService metadataService,
-        INavigationService navigationService, INotificationServices notificationServices,
-        ILogger<FileMetadataProgressViewModel> logger)
-    {
-        _nameParserService = nameParserService;
-        _metadataService = metadataService;
-        _navigationService = navigationService;
-        _notificationServices = notificationServices;
-        _logger = logger;
-
-        Results.CollectionChanged += (_, args) =>
-        {
-            if (args.NewItems is null)
-                return;
-
-            foreach (FileMetadataProcessingResult info in args.NewItems)
-            {
-                if (info.IsSuccess) SuccessCount++;
-                else FailedCount++;
-            }
-        };
     }
 }

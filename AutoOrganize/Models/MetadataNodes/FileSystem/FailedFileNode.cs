@@ -1,12 +1,14 @@
 using System;
-using System.IO;
+using AutoOrganize.Library.Models;
 using AutoOrganize.Models.MetadataNodes.Abstractions;
 
 namespace AutoOrganize.Models.MetadataNodes.FileSystem;
 
-public sealed class FailedFileNode : MetadataTreeNodeBase, IFileSystemNode, IFailedFile
+public sealed class FailedFileNode : MetadataTreeNodeBase, IFailedFile
 {
-    public string FullPath { get; }
+    public SourceFile File { get; }
+
+    public string FullPath => File.FileInfo.FullName;
 
     public override string? Title { get; }
 
@@ -14,10 +16,10 @@ public sealed class FailedFileNode : MetadataTreeNodeBase, IFileSystemNode, IFai
 
     public Exception Exception { get; }
 
-    public FailedFileNode(string filePath, Exception exception)
+    public FailedFileNode(SourceFile file, Exception exception)
     {
-        FullPath = filePath;
-        Title = Path.GetFileName(filePath);
+        File = file;
+        Title = file.FileInfo.Name;
         Exception = exception;
     }
 }

@@ -48,34 +48,35 @@ public partial class MetadataEditorViewModel
             static context => context.SelectedItems is [IFileSystemNode]),
     ];
 
-    private void ApplyFileResult(SourceFileNode file, MetadataBase? metadata, Exception? error)
+    private void ApplyFileResult(SourceFileNode fileNode, MetadataBase? metadata, Exception? error)
     {
+        string filePath = fileNode.File.FileInfo.FullName;
         if (metadata is null)
         {
-            _logger.LogWarning(error, "文件识别结果缺少元数据, 已跳过: {FilePath}", file.FullPath);
+            _logger.LogWarning(error, "文件识别结果缺少元数据, 已跳过: {FilePath}", filePath);
             return;
         }
 
-        _logger.LogDebug("应用识别结果: {FilePath}", file.FullPath);
-        file.RemoveFromParent();
-        _metadataTreeRoot.AddFile(metadata, file);
+        _logger.LogDebug("应用识别结果: {FilePath}", filePath);
+        fileNode.RemoveFromParent();
+        _metadataTreeRoot.AddFile(metadata, fileNode);
     }
 
-    private void ApplyFailedFileResult(FailedFileNode file, MetadataBase? metadata, Exception? error)
+    private void ApplyFailedFileResult(FailedFileNode node, MetadataBase? metadata, Exception? error)
     {
         if (metadata is null && error is null)
             return;
 
-        file.RemoveFromParent();
+        node.RemoveFromParent();
         if (metadata is not null)
         {
-            _logger.LogDebug("应用失败文件识别结果: {FilePath}", file.FullPath);
-            _metadataTreeRoot.AddFile(metadata, file.FullPath);
+            _logger.LogDebug("应用失败文件识别结果: {FilePath}", node.File);
+            _metadataTreeRoot.AddFile(metadata, node.File);
         }
         else if (error is not null)
         {
-            _logger.LogWarning(error, "失败文件重新识别失败, 保留在失败列表: {FilePath}", file.FullPath);
-            _failedSourceFileRoot.AddOrGetFailedMetadata(file.FullPath, error);
+            _logger.LogWarning(error, "失败文件重新识别失败, 保留在失败列表: {FilePath}", node.FullPath);
+            _failedSourceFileRoot.AddOrGetFailedMetadata(node.File, error);
         }
     }
 

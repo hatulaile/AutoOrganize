@@ -1,12 +1,13 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
+using AutoOrganize.Library.Models;
 using AutoOrganize.Library.Services.Metadata.Models.Metadata.Abstractions;
 
 namespace AutoOrganize.Models;
 
 public readonly struct FileMetadataProcessingResult
 {
-    public string FilePath { get; }
+    public SourceFile File { get; }
 
     public MetadataBase? Metadata { get; }
 
@@ -16,16 +17,16 @@ public readonly struct FileMetadataProcessingResult
     [MemberNotNullWhen(false, nameof(Error))]
     public bool IsSuccess { get; }
 
-    public FileMetadataProcessingResult(string filePath, Exception? error)
+    public FileMetadataProcessingResult(SourceFile file, Exception error)
     {
-        FilePath = filePath;
+        File = file;
         Error = error;
         IsSuccess = false;
     }
 
-    public FileMetadataProcessingResult(string filePath, MetadataBase metadata)
+    public FileMetadataProcessingResult(SourceFile file, MetadataBase metadata)
     {
-        FilePath = filePath;
+        File = file;
         Metadata = metadata;
         IsSuccess = true;
     }

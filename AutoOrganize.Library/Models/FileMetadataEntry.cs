@@ -2,4 +2,15 @@
 
 namespace AutoOrganize.Library.Models;
 
-public sealed record FileMetadataEntry(string FilePath, MetadataBase Metadata);
+public readonly struct FileMetadataEntry
+{
+    public SourceFile File { get; }
+
+    public MetadataBase Metadata { get; }
+
+    public FileMetadataEntry(SourceFile file, MetadataBase metadata)
+    {
+        File = file;
+        Metadata = metadata;
+    }
+}

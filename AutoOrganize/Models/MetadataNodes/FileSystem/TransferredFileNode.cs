@@ -1,4 +1,5 @@
 ﻿using System.IO;
+using AutoOrganize.Library.Models;
 using AutoOrganize.Models.MetadataNodes.Abstractions;
 
 namespace AutoOrganize.Models.MetadataNodes.FileSystem;
@@ -11,15 +12,17 @@ public sealed class TransferredFileNode : MetadataTreeNodeBase, ITransferredFile
 
     public string Subheading { get; }
 
-    public string FullPath { get; }
+    public SourceFile File { get; }
+
+    public string FullPath => File.FileInfo.FullName;
 
     public string OutputPath { get; }
 
-    public TransferredFileNode(string filePath, string outputPath)
+    public TransferredFileNode(SourceFile file, string outputPath)
     {
-        FullPath = filePath;
-        Subheading = Path.GetExtension(filePath);
-        Title = Path.GetFileNameWithoutExtension(filePath);
+        File = file;
+        Subheading = file.FileInfo.Extension;
+        Title = Path.GetFileNameWithoutExtension(file.FileInfo.Name);
         OutputPath = outputPath;
     }
 }

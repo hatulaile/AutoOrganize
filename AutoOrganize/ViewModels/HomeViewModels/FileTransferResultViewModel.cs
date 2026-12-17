@@ -2,7 +2,7 @@ using System;
 using System.Collections.Specialized;
 using System.Linq;
 using AsyncImageLoader.Core.Pipeline;
-using AsyncImageLoader.Loaders;
+using AutoOrganize.Library.Models;
 using AutoOrganize.Library.Services.FileTransferBatchServices;
 using AutoOrganize.Library.Services.Metadata.Models.Metadata.Abstractions;
 using AutoOrganize.Models;
@@ -184,11 +184,13 @@ public partial class FileTransferResultViewModel : SubNavigateViewModelBase,
     private void UpsertBatchInfo(IFileTransferBatchInfo info)
     {
         EnsureHierarchicalModel();
-        string filePath = GetInfoFilePath(info);
+        var entry = GetEntry(info);
+        string filePath = entry.File.FileInfo.FullName;
         int index = -1;
         for (int i = 0; i < FileTransferBatchInfos.Count; i++)
         {
-            if (!string.Equals(GetInfoFilePath(FileTransferBatchInfos[i]), filePath, StringComparison.Ordinal))
+            string currentPath = GetEntry(FileTransferBatchInfos[i]).File.FileInfo.FullName;
+            if (!string.Equals(currentPath, filePath, StringComparison.Ordinal))
                 continue;
 
             index = i;
@@ -198,8 +200,7 @@ public partial class FileTransferResultViewModel : SubNavigateViewModelBase,
         if (index >= 0) FileTransferBatchInfos[index] = info;
         else FileTransferBatchInfos.Add(info);
 
-        MetadataBase metadata = GetInfoMetadata(info);
-        MetadataTreeNodeBase metadataNode = _metadataRoot.AddOrGetMetadata(metadata);
+        MetadataTreeNodeBase metadataNode = _metadataRoot.AddOrGetMetadata(entry.Metadata);
         metadataNode.RemoveChild<ITransferredFileNode>(x =>
             x.FullPath.Equals(filePath, StringComparison.InvariantCultureIgnoreCase));
         RemoveDetachedSelectedItems();
@@ -233,33 +234,15 @@ public partial class FileTransferResultViewModel : SubNavigateViewModelBase,
 
     private void AddTreeNode(IFileTransferBatchInfo info, MetadataTreeNodeBase? metadataNode = null)
     {
-        if (metadataNode is not null)
-        {
-            switch (info)
-            {
-                case FileTransferBatchInfo batchInfo:
-                    metadataNode.AddChild(new TransferredFileNode(batchInfo.FilePath, batchInfo.OutputPath));
-                    break;
-                case FileTransferBatchErrorInfo errorInfo:
-                    metadataNode.AddChild(new FailedTransferFileNode(errorInfo.FilePath, errorInfo.OutputPath,
-                        errorInfo.Exception));
-                    break;
-                default:
-                    _logger.LogWarning("未知的传输结果类型: {Type}", info.GetType().Name);
-                    break;
-            }
-
-            return;
-        }
-
         switch (info)
         {
-            case FileTransferBatchInfo batchInfo:
-                _metadataRoot.AddTransferFile(batchInfo.FilePath, batchInfo.OutputPath, batchInfo.Metadata);
+            case FileTransferBatchInfo batch:
+                metadataNode ??= _metadataRoot.AddOrGetMetadata(batch.Entry.Metadata);
+                metadataNode.AddChild(new TransferredFileNode(batch.Entry.File, batch.OutputPath));
                 break;
-            case FileTransferBatchErrorInfo errorInfo:
-                _metadataRoot.AddFailedTransferFile(errorInfo.FilePath, errorInfo.OutputPath, errorInfo.Metadata,
-                    errorInfo.Exception);
+            case FileTransferBatchErrorInfo error:
+                metadataNode ??= _metadataRoot.AddOrGetMetadata(error.Entry.Metadata);
+                metadataNode.AddChild(new FailedTransferFileNode(error.Entry.File, error.OutputPath, error.Exception));
                 break;
             default:
                 _logger.LogWarning("未知的传输结果类型: {Type}", info.GetType().Name);
@@ -275,19 +258,11 @@ public partial class FileTransferResultViewModel : SubNavigateViewModelBase,
             _ => true,
         };
 
-    private static MetadataBase GetInfoMetadata(IFileTransferBatchInfo info) =>
+    private static FileMetadataEntry GetEntry(IFileTransferBatchInfo info) =>
         info switch
         {
-            FileTransferBatchInfo batch => batch.Metadata,
-            FileTransferBatchErrorInfo error => error.Metadata,
-            _ => throw new ArgumentOutOfRangeException(nameof(info), info, null),
-        };
-
-    private static string GetInfoFilePath(IFileTransferBatchInfo info) =>
-        info switch
-        {
-            FileTransferBatchInfo batch => batch.FilePath,
-            FileTransferBatchErrorInfo error => error.FilePath,
+            FileTransferBatchInfo batch => batch.Entry,
+            FileTransferBatchErrorInfo error => error.Entry,
             _ => throw new ArgumentOutOfRangeException(nameof(info), info, null),
         };
 }

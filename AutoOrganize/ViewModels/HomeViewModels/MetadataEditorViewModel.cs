@@ -180,20 +180,19 @@ public sealed partial class MetadataEditorViewModel : SubNavigateViewModelBase, 
             {
                 try
                 {
-                    _metadataTreeRoot.AddFile(result.Metadata, result.FilePath);
+                    _metadataTreeRoot.AddFile(result.Metadata, result.File);
                     successCount++;
                 }
                 catch (Exception e)
                 {
-                    _logger.LogWarning(e, "添加成功元数据到树失败: {FilePath}", result.FilePath);
-                    _failedSourceFileRoot.AddOrGetFailedMetadata(result.FilePath, e);
+                    _logger.LogWarning(e, "添加成功元数据到树失败: {FilePath}", result.File.FileInfo.FullName);
+                    _failedSourceFileRoot.AddOrGetFailedMetadata(result.File, e);
                     failedCount++;
                 }
             }
             else
             {
-                _failedSourceFileRoot.AddOrGetFailedMetadata(result.FilePath, result.Error,
-                    args.FileProcessArgs.Value);
+                _failedSourceFileRoot.AddOrGetFailedMetadata(result.File, result.Error, args.FileProcessArgs.Value);
                 failedCount++;
             }
         }
@@ -243,7 +242,7 @@ public sealed partial class MetadataEditorViewModel : SubNavigateViewModelBase, 
             {
                 if (episodeMetadataChild is not SourceFileNode metadataChild)
                     continue;
-                yield return new FileMetadataEntry(metadataChild.FullPath, episodeMetadata.Metadata);
+                yield return new FileMetadataEntry(metadataChild.File, episodeMetadata.Metadata);
             }
         }
 

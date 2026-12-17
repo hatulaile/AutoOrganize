@@ -1,4 +1,5 @@
 using System;
+using AutoOrganize.Library.Models;
 using AutoOrganize.Library.Services.Metadata.Models.Metadata.Abstractions;
 using AutoOrganize.Library.Services.Metadata.Models.Metadata.Movie;
 using AutoOrganize.Library.Services.Metadata.Models.Metadata.Tv;
@@ -15,22 +16,9 @@ public sealed class MetadataTreeRoot : MetadataTreeNodeBase
 
     public override bool HasChildren => true;
 
-    public void AddTransferFile(string filePath, string outputPath, MetadataBase metadata)
+    public void AddFile(MetadataBase metadata, SourceFile file)
     {
-        var model = new TransferredFileNode(filePath, outputPath);
-        AddOrGetMetadata(metadata).AddChild(model);
-    }
-
-    public void AddFailedTransferFile(string filePath, string? outputPath, MetadataBase metadata, Exception exception)
-    {
-        var model = new FailedTransferFileNode(filePath, outputPath, exception);
-        AddOrGetMetadata(metadata).AddChild(model);
-    }
-
-    public void AddFile(MetadataBase metadata, string filePath)
-    {
-        var fileModel = new SourceFileNode(filePath);
-        AddOrGetMetadata(metadata).AddChild(fileModel);
+        AddFile(metadata, new SourceFileNode(file));
     }
 
     public void AddFile(MetadataBase metadata, SourceFileNode fileNode)
@@ -38,7 +26,7 @@ public sealed class MetadataTreeRoot : MetadataTreeNodeBase
         AddOrGetMetadata(metadata).AddChild(fileNode);
     }
 
-    public  MetadataTreeNodeBase AddOrGetMetadata(MetadataBase metadata)
+    public MetadataTreeNodeBase AddOrGetMetadata(MetadataBase metadata)
     {
         return metadata switch
         {

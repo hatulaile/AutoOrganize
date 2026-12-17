@@ -15,7 +15,6 @@ using Avalonia.Controls.Notifications;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
-using Nito.Disposables.Internals;
 
 namespace AutoOrganize.ViewModels.HomeViewModels;
 
@@ -124,7 +123,7 @@ public partial class FileTransferResultViewModel
                 {
                     if (node is TransferredFileNode transferredFile)
                     {
-                        TryDeleteFile(transferredFile.FullPath);
+                        TryDeleteFile(transferredFile);
                         continue;
                     }
 
@@ -132,7 +131,7 @@ public partial class FileTransferResultViewModel
                         continue;
 
                     foreach (TransferredFileNode transferredFileNode in node.FindChildren<TransferredFileNode>())
-                        TryDeleteFile(transferredFileNode.FullPath);
+                        TryDeleteFile(transferredFileNode);
                 }
             }
             catch (Exception e)
@@ -142,15 +141,15 @@ public partial class FileTransferResultViewModel
 
             return Task.CompletedTask;
 
-            void TryDeleteFile(string path)
+            void TryDeleteFile(ITransferredFileNode file)
             {
                 try
                 {
-                    File.Delete(path);
+                    File.Delete(file.FullPath);
                 }
                 catch (Exception e)
                 {
-                    _logger.LogWarning(e, "删除磁盘文件失败: {Path}", path);
+                    _logger.LogWarning(e, "删除磁盘文件失败: {Path}", file.FullPath);
                 }
             }
         }
@@ -186,18 +185,14 @@ public partial class FileTransferResultViewModel
 
         static IEnumerable<FileMetadataEntry> ExpandToFileMetadataEntry(IReadOnlyList<MetadataTreeNodeBase> nodes)
         {
-            return nodes.OfType<ITransferredFileNode>().Concat(
-                    nodes
-                        .Where(x => x.HasChildren)
-                        .Select(x => x.FindChildren<ITransferredFileNode>())
-                        .SelectMany(x => x))
-                .Select(ITransferredFileNodeToFileMetadataEntry).WhereNotNull();
+            var files = nodes.OfType<ITransferredFileNode>().Concat(nodes
+                .Where(node => node.HasChildren)
+                .SelectMany(node => node.FindChildren<ITransferredFileNode>()));
 
-            static FileMetadataEntry? ITransferredFileNodeToFileMetadataEntry(ITransferredFileNode transferredFileNode)
+            foreach (var node in files)
             {
-                return transferredFileNode is MetadataTreeNodeBase { Parent: IFileMetadata fileMetadata }
-                    ? new FileMetadataEntry(transferredFileNode.FullPath, fileMetadata.Metadata)
-                    : null;
+                if (node is MetadataTreeNodeBase { Parent: IFileMetadata parent })
+                    yield return new FileMetadataEntry(node.File, parent.Metadata);
             }
         }
     }

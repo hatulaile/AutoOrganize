@@ -1,12 +1,15 @@
 ﻿using System;
 using System.IO;
+using AutoOrganize.Library.Models;
 using AutoOrganize.Models.MetadataNodes.Abstractions;
 
 namespace AutoOrganize.Models.MetadataNodes.FileSystem;
 
 public sealed class FailedTransferFileNode : MetadataTreeNodeBase, ITransferredFileNode, ISubheading, IFailedFile
 {
-    public string FullPath { get; }
+    public SourceFile File { get; }
+
+    public string FullPath => File.FileInfo.FullName;
 
     public override string? Title { get; }
 
@@ -18,11 +21,11 @@ public sealed class FailedTransferFileNode : MetadataTreeNodeBase, ITransferredF
 
     public Exception Exception { get; }
 
-    public FailedTransferFileNode(string filePath, string? outputPath, Exception exception)
+    public FailedTransferFileNode(SourceFile file, string? outputPath, Exception exception)
     {
-        FullPath = filePath;
-        Subheading = Path.GetExtension(filePath);
-        Title = Path.GetFileNameWithoutExtension(filePath);
+        File = file;
+        Subheading = file.FileInfo.Extension;
+        Title = Path.GetFileNameWithoutExtension(file.FileInfo.Name);
         OutputPath = outputPath;
         Exception = exception;
     }

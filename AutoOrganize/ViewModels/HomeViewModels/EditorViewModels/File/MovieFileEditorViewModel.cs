@@ -71,10 +71,10 @@ public partial class MovieFileEditorViewModel :
     [RelayCommand]
     private void AutoFill()
     {
-        if (Nodes is not [{ FullPath: var path }])
+        if (Nodes is not [{ File: var file }])
             return;
 
-        MovieParseResult parse = _nameParserService.ParseMovie(path);
+        MovieParseResult parse = _nameParserService.ParseMovie(file);
         Request = new MovieMetadataRequest
         {
             Title = parse.Title,
@@ -99,13 +99,13 @@ public partial class MovieFileEditorViewModel :
             {
                 token.ThrowIfCancellationRequested();
 
-                MovieParseResult parse = _nameParserService.ParseMovie(file.FullPath);
-                if (parse is not { Title: { } title })
+                MovieParseResult parse = _nameParserService.ParseMovie(file.File);
+                if (!parse.IsComplete())
                     continue;
 
                 MovieMetadata? movie = await _metadataService.GetMovieAsync(new MovieMetadataRequest
                 {
-                    Title = title,
+                    Title = parse.Title,
                     Year = parse.Year,
                     Language = "zh-cn"
                 }, token);
@@ -155,7 +155,7 @@ public partial class MovieFileEditorViewModel :
             {
                 token.ThrowIfCancellationRequested();
 
-                MovieParseResult parse = _nameParserService.ParseMovie(file.FullPath);
+                MovieParseResult parse = _nameParserService.ParseMovie(file.File);
                 var movie = await _metadataService.GetMovieAsync(new MovieMetadataRequest
                 {
                     Title = selected?.Title ?? Request?.Title,
@@ -221,7 +221,7 @@ public partial class MovieFileEditorViewModel :
                 }
                 else
                 {
-                    MovieParseResult parse = _nameParserService.ParseMovie(file.FullPath);
+                    MovieParseResult parse = _nameParserService.ParseMovie(file.File);
                     movie = await _metadataService.GetMovieAsync(new MovieMetadataRequest
                     {
                         Title = selected?.Title ?? Request?.Title ?? parse.Title,

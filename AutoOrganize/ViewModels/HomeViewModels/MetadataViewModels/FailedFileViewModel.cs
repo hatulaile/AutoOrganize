@@ -41,10 +41,7 @@ public sealed partial class FailedFileViewModel : MetadataViewModelBase<FailedFi
     protected override void MetadataChanging(FailedFileNode? value)
     {
         base.MetadataChanging(value);
-        if (value is not null)
-        {
-            FileInfo = new FileInfo(value.FullPath);
-        }
+        FileInfo = value?.File.FileInfo;
     }
 
     public FailedFileViewModel(ILauncherServices launcherServices, IClipboardServices clipboardServices)

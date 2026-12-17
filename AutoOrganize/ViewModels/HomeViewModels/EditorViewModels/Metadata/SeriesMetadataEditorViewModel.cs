@@ -226,17 +226,16 @@ public partial class SeriesMetadataEditorViewModel
                 {
                     token.ThrowIfCancellationRequested();
 
-                    TvParseResult parseResult = _nameParserService.ParseTv(file.FullPath);
-                    parseResult.Season ??= 1;
-                    if (parseResult is not { Title: { } title, Season: { } season, Episode: { } episode })
+                    TvParseResult parseResult = _nameParserService.ParseTv(file.File);
+                    if (!parseResult.IsComplete())
                         continue;
 
                     EpisodeMetadata? episodeMetadata = await _metadataService.GetEpisodeAsync(new EpisodeMetadataRequest
                     {
-                        SeriesName = title,
+                        SeriesName = parseResult.Title,
                         Year = parseResult.Year,
-                        SeasonNumber = season,
-                        EpisodeNumber = episode,
+                        SeasonNumber = parseResult.Season ?? 1,
+                        EpisodeNumber = parseResult.Episode.Value,
                         Language = "zh-cn"
                     }, token: token);
 

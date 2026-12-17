@@ -25,6 +25,17 @@ public sealed class FileTransferBatchService : IFileTransferBatchService
     private FileNameGeneratorConfig FileNameGeneratorConfig =>
         _fileConfigManager.GetRequiredConfig<FileNameGeneratorConfig>();
 
+    public FileTransferBatchService(IFileTransferService fileTransferService, IFileNameGenerator fileNameGenerator,
+        IFileConfigManager fileConfigManager, ILogger<FileTransferBatchService> logger)
+    {
+        _fileTransferService = fileTransferService;
+        _fileNameGenerator = fileNameGenerator;
+        _fileConfigManager = fileConfigManager;
+        _logger = logger;
+        fileConfigManager.GetConfigOrLoad<FileTransferConfig>();
+        fileConfigManager.GetConfigOrLoad<FileNameGeneratorConfig>();
+    }
+
     // progress 不一定会在传入线程上调用
     public async Task<FileTransferBatchResult> ProcessFilesAsync(IEnumerable<FileMetadataEntry> fileMetadataEntries,
         IProcessObserver<FileTransferBatchInfo, FileTransferBatchResult, FileTransferBatchErrorInfo>? progress = null,
@@ -40,9 +51,10 @@ public sealed class FileTransferBatchService : IFileTransferBatchService
 
         foreach (var fileMetadataEntry in fileMetadataEntries)
         {
+            string filePath = fileMetadataEntry.File.FileInfo.FullName;
             directoryPath ??= FileTransferConfig.OutputDirectory.StartsWith("./")
                 ? Path.Combine(
-                    Path.GetPathRoot(fileMetadataEntry.FilePath) ?? throw new Exception("Get Root Failed"),
+                    Path.GetPathRoot(filePath) ?? throw new Exception("Get Root Failed"),
                     FileTransferConfig.OutputDirectory.Remove(0, 2))
                 : FileTransferConfig.OutputDirectory;
 
@@ -53,14 +65,12 @@ public sealed class FileTransferBatchService : IFileTransferBatchService
                 try
                 {
                     await _fileTransferService
-                        .TransferFileAsync(new FileTransferEntry(fileMetadataEntry.FilePath, path),
+                        .TransferFileAsync(new FileTransferEntry(filePath, path),
                             fileTransferOptions, token).ConfigureAwait(false);
 
-                    _logger.LogDebug("文件 {file} 至 {output} 处理成功", fileMetadataEntry.FilePath,
-                        fileMetadataEntry.Metadata);
+                    _logger.LogDebug("文件 {file} 至 {output} 处理成功", filePath, path);
                     succeed++;
-                    progress?.OnSuccess(
-                        new FileTransferBatchInfo(fileMetadataEntry.FilePath, path, fileMetadataEntry.Metadata));
+                    progress?.OnSuccess(new FileTransferBatchInfo(fileMetadataEntry, path));
                 }
                 catch (OperationCanceledException)
                 {
@@ -69,10 +79,8 @@ public sealed class FileTransferBatchService : IFileTransferBatchService
                 catch (Exception e)
                 {
                     failed++;
-                    _logger.LogError(e, "文件 {file} 至 {output} 失败",
-                        fileMetadataEntry.FilePath, path);
-                    progress?.OnFailure(new FileTransferBatchErrorInfo(fileMetadataEntry.FilePath, path,
-                        fileMetadataEntry.Metadata, e));
+                    _logger.LogError(e, "文件 {file} 至 {output} 失败", filePath, path);
+                    progress?.OnFailure(new FileTransferBatchErrorInfo(fileMetadataEntry, path, e));
                 }
             }
             catch (OperationCanceledException)
@@ -82,9 +90,8 @@ public sealed class FileTransferBatchService : IFileTransferBatchService
             catch (Exception e)
             {
                 failed++;
-                _logger.LogError(e, "文件 {file} 处理失败", fileMetadataEntry.FilePath);
-                progress?.OnFailure(new FileTransferBatchErrorInfo(fileMetadataEntry.FilePath, null,
-                    fileMetadataEntry.Metadata, e));
+                _logger.LogError(e, "文件 {file} 处理失败", filePath);
+                progress?.OnFailure(new FileTransferBatchErrorInfo(fileMetadataEntry, null, e));
             }
         }
 
@@ -98,11 +105,12 @@ public sealed class FileTransferBatchService : IFileTransferBatchService
     private string GetOutputFilePath(FileMetadataEntry fileMetadataEntry, string directoryPath,
         FileNameGeneratorConfig fileNameGeneratorConfig)
     {
+        string fullName = fileMetadataEntry.File.FileInfo.FullName;
         var path = fileMetadataEntry.Metadata switch
         {
-            EpisodeMetadata episodeMetadata => GetOutputTvFilePath(episodeMetadata, fileMetadataEntry.FilePath,
+            EpisodeMetadata episodeMetadata => GetOutputTvFilePath(episodeMetadata, fullName,
                 fileNameGeneratorConfig.TvFileNameGenerationConfig),
-            MovieMetadata movieMetadata => GetOutputMovieFilePath(movieMetadata, fileMetadataEntry.FilePath,
+            MovieMetadata movieMetadata => GetOutputMovieFilePath(movieMetadata, fullName,
                 fileNameGeneratorConfig.MovieFileNameGeneratorConfig),
             _ => throw new ArgumentException($"{fileMetadataEntry.Metadata} is not a file metadata")
         };
@@ -137,16 +145,5 @@ public sealed class FileTransferBatchService : IFileTransferBatchService
                 _fileNameGenerator.GetMovieFolderName(episodeMetadata, config.MovieFolderPattern);
             return Path.Combine(movieDirectory, movieFileName);
         }
-    }
-
-    public FileTransferBatchService(IFileTransferService fileTransferService, IFileNameGenerator fileNameGenerator,
-        IFileConfigManager fileConfigManager, ILogger<FileTransferBatchService> logger)
-    {
-        _fileTransferService = fileTransferService;
-        _fileNameGenerator = fileNameGenerator;
-        _fileConfigManager = fileConfigManager;
-        _logger = logger;
-        fileConfigManager.GetConfigOrLoad<FileTransferConfig>();
-        fileConfigManager.GetConfigOrLoad<FileNameGeneratorConfig>();
     }
 }

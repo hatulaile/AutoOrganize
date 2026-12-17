@@ -72,10 +72,12 @@ public partial class FailedMovieEditorViewModel :
     [RelayCommand]
     private void AutoFill()
     {
-        if (Nodes is not [IFileSystemNode { FullPath: var path }])
+        if (Nodes is not [IFileSystemNode node])
             return;
 
-        MovieParseResult parse = _nameParserService.ParseMovie(path);
+        MovieParseResult parse = node is IFileNode file
+            ? _nameParserService.ParseMovie(file.File)
+            : _nameParserService.ParseMovie(node.FullPath);
         var request = new MovieMetadataRequest
         {
             Title = parse.Title,
@@ -156,7 +158,7 @@ public partial class FailedMovieEditorViewModel :
             {
                 token.ThrowIfCancellationRequested();
 
-                MovieParseResult parse = _nameParserService.ParseMovie(file.FullPath);
+                MovieParseResult parse = _nameParserService.ParseMovie(file.File);
                 var movie = await _metadataService.GetMovieAsync(new MovieMetadataRequest
                 {
                     Title = selected?.Title ?? Request?.Title,
@@ -208,13 +210,13 @@ public partial class FailedMovieEditorViewModel :
             {
                 token.ThrowIfCancellationRequested();
 
-                MovieParseResult parse = _nameParserService.ParseMovie(file.FullPath);
-                if (parse is not { Title: { } title })
+                MovieParseResult parse = _nameParserService.ParseMovie(file.File);
+                if (!parse.IsComplete())
                     continue;
 
                 MovieMetadata? movie = await _metadataService.GetMovieAsync(new MovieMetadataRequest
                 {
-                    Title = title,
+                    Title = parse.Title,
                     Year = parse.Year,
                     Language = "zh-cn",
                 }, token);

@@ -1,22 +1,25 @@
 using System.IO;
+using AutoOrganize.Library.Models;
 using AutoOrganize.Models.MetadataNodes.Abstractions;
 
 namespace AutoOrganize.Models.MetadataNodes.FileSystem;
 
-public class SourceFileNode : MetadataTreeNodeBase, IFileSystemNode, ISubheading
+public class SourceFileNode : MetadataTreeNodeBase, IFileNode, ISubheading
 {
     public override string? Title { get; }
 
     public override MetadataNodeType NodeType => MetadataNodeType.File;
 
-    public string FullPath { get; }
+    public SourceFile File { get; }
+
+    public string FullPath => File.FileInfo.FullName;
 
     public string Subheading { get; }
 
-    public SourceFileNode(string fullPath)
+    public SourceFileNode(SourceFile file)
     {
-        FullPath = fullPath;
-        Subheading = Path.GetExtension(fullPath);
-        Title = Path.GetFileNameWithoutExtension(fullPath);
+        File = file;
+        Subheading = file.FileInfo.Extension;
+        Title = Path.GetFileNameWithoutExtension(file.FileInfo.Name);
     }
 }

@@ -1,6 +1,3 @@
 ﻿namespace AutoOrganize.Models.MetadataNodes.Abstractions;
 
-public interface ITransferredFileNode : IFileSystemNode
-{
-
-}
+public interface ITransferredFileNode : IFileNode;

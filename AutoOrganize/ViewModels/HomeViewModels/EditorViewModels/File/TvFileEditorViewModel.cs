@@ -85,10 +85,10 @@ public partial class TvFileEditorViewModel
     [RelayCommand]
     private void AutoFill()
     {
-        if (Nodes is not [{ FullPath: var path }])
+        if (Nodes is not [{ File: var file }])
             return;
 
-        TvParseResult parse = _nameParserService.ParseTv(path);
+        TvParseResult parse = _nameParserService.ParseTv(file);
         Request = new EpisodeMetadataRequest
         {
             SeriesName = parse.Title,
@@ -114,17 +114,16 @@ public partial class TvFileEditorViewModel
             foreach (SourceFileNode fileNode in Nodes)
             {
                 token.ThrowIfCancellationRequested();
-                TvParseResult parseResult = _nameParserService.ParseTv(fileNode.FullPath);
-                parseResult.Season ??= 1;
-                if (parseResult is not { Title: { } title, Season: { } season, Episode: { } episode })
+                TvParseResult parseResult = _nameParserService.ParseTv(fileNode.File);
+                if (!parseResult.IsComplete())
                     continue;
 
                 EpisodeMetadata? episodeMetadata = await _metadataService.GetEpisodeAsync(new EpisodeMetadataRequest
                 {
-                    SeriesName = title,
+                    SeriesName = parseResult.Title,
                     Year = parseResult.Year,
-                    SeasonNumber = season,
-                    EpisodeNumber = episode,
+                    SeasonNumber = parseResult.Season ?? 1,
+                    EpisodeNumber = parseResult.Episode.Value,
                     Language = "zh-cn"
                 }, token: token);
 
@@ -171,18 +170,17 @@ public partial class TvFileEditorViewModel
             foreach (SourceFileNode fileNode in Nodes)
             {
                 token.ThrowIfCancellationRequested();
-                TvParseResult parseResult = _nameParserService.ParseTv(fileNode.FullPath);
-                parseResult.Season ??= 1;
-                int? season = Season ?? parseResult.Season;
+                TvParseResult parseResult = _nameParserService.ParseTv(fileNode.File);
+                int season = Season ?? parseResult.Season ?? 1;
                 int? episode = Episode ?? parseResult.Episode;
-                if (season is null || episode is null)
+                if (episode is null)
                     continue;
 
                 EpisodeMetadata? episodeMetadata = await _metadataService.GetEpisodeAsync(new EpisodeMetadataRequest
                 {
                     SeriesName = selected?.Name ?? parseResult.Title,
                     Year = selected?.FirstAirDate?.Year ?? Request?.Year ?? parseResult.Year,
-                    SeasonNumber = season.Value,
+                    SeasonNumber = season,
                     EpisodeNumber = episode.Value,
                     Language = "zh-cn",
                     SeriesProviderIds = selected?.ProviderIds ?? ProviderIds
@@ -253,18 +251,17 @@ public partial class TvFileEditorViewModel
                 }
                 else
                 {
-                    TvParseResult parseResult = _nameParserService.ParseTv(fileNode.FullPath);
-                    parseResult.Season ??= 1;
-                    int? season = Season ?? parseResult.Season;
+                    TvParseResult parseResult = _nameParserService.ParseTv(fileNode.File);
+                    int season = Season ?? parseResult.Season ?? 1;
                     int? episode = Episode ?? parseResult.Episode;
-                    if (season is null || episode is null)
+                    if (episode is null)
                         continue;
 
                     episodeMetadata = await _metadataService.GetEpisodeAsync(new EpisodeMetadataRequest
                     {
                         SeriesName = selected?.Name ?? parseResult.Title,
                         Year = selected?.FirstAirDate?.Year ?? Request?.Year ?? parseResult.Year,
-                        SeasonNumber = season.Value,
+                        SeasonNumber = season,
                         EpisodeNumber = episode.Value,
                         Language = "zh-cn",
                         SeriesProviderIds = selected?.ProviderIds ?? ProviderIds

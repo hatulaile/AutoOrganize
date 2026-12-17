@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using AutoOrganize.Library.Models;
 using AutoOrganize.Models.MetadataNodes.Abstractions;
 using AutoOrganize.Models.Args;
 using AutoOrganize.Utils;
@@ -14,9 +15,9 @@ public sealed class FailedSourceFileRoot : MetadataTreeNodeBase
 
     public override bool HasChildren => true;
 
-    public FailedFileNode AddOrGetFailedMetadata(string path, Exception exception)
+    public FailedFileNode AddOrGetFailedMetadata(SourceFile file, Exception exception)
     {
-        var failedFileMetadata = new FailedFileNode(path, exception);
+        var failedFileMetadata = new FailedFileNode(file, exception);
         AddChild(failedFileMetadata);
         return failedFileMetadata;
     }
@@ -27,11 +28,11 @@ public sealed class FailedSourceFileRoot : MetadataTreeNodeBase
         return failedFileMetadata;
     }
 
-    public FailedFileNode AddFailedSourceFile(SourceFileNode sourceFile, Exception exception)
+    public FailedFileNode AddFailedSourceFile(SourceFileNode node, Exception exception)
     {
-        var failedFile = new FailedFileNode(sourceFile.FullPath, exception);
+        var failedFile = new FailedFileNode(node.File, exception);
 
-        string? directoryName = Path.GetDirectoryName(sourceFile.FullPath);
+        string? directoryName = node.File.FileInfo.DirectoryName;
         if (directoryName is null)
         {
             AddChild(failedFile);
@@ -50,9 +51,10 @@ public sealed class FailedSourceFileRoot : MetadataTreeNodeBase
         return failedFile;
     }
 
-    public FailedFileNode AddOrGetFailedMetadata(string filePath, Exception exception, FileProcessArgs args)
+    public FailedFileNode AddOrGetFailedMetadata(SourceFile file, Exception exception, FileProcessArgs args)
     {
-        var failedFile = new FailedFileNode(filePath, exception);
+        string filePath = file.FileInfo.FullName;
+        var failedFile = new FailedFileNode(file, exception);
         foreach (string path in args.FilesPaths)
         {
             if (!PathUtils.IsSubPath(path, filePath))
@@ -64,7 +66,7 @@ public sealed class FailedSourceFileRoot : MetadataTreeNodeBase
                 return failedFile;
             }
 
-            string? directoryName = Path.GetDirectoryName(filePath);
+            string? directoryName = file.FileInfo.DirectoryName;
             if (directoryName is null)
             {
                 AddChild(failedFile);

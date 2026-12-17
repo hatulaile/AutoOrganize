@@ -40,10 +40,7 @@ public sealed partial class SourceFileViewModel : MetadataViewModelBase<SourceFi
     protected override void MetadataChanging(SourceFileNode? value)
     {
         base.MetadataChanging(value);
-        if (value is not null)
-        {
-            FileInfo = new FileInfo(value.FullPath);
-        }
+        FileInfo = value?.File.FileInfo;
     }
 
     public SourceFileViewModel(ILauncherServices launcherServices, IClipboardServices clipboardServices)

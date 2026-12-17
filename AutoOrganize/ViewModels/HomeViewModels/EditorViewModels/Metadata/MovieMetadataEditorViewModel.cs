@@ -150,13 +150,13 @@ public partial class MovieMetadataEditorViewModel
                 {
                     token.ThrowIfCancellationRequested();
 
-                    MovieParseResult parse = _nameParserService.ParseMovie(file.FullPath);
-                    if (parse is not { Title: { } title })
+                    MovieParseResult parse = _nameParserService.ParseMovie(file.File);
+                    if (!parse.IsComplete())
                         continue;
 
                     MovieMetadata? movie = await _metadataService.GetMovieAsync(new MovieMetadataRequest
                     {
-                        Title = title,
+                        Title = parse.Title,
                         Year = parse.Year,
                         Language = "zh-cn"
                     }, token);

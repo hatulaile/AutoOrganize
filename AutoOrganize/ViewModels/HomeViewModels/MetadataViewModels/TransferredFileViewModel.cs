@@ -41,10 +41,7 @@ public sealed partial class TransferredFileViewModel : MetadataViewModelBase<Tra
     protected override void MetadataChanging(TransferredFileNode? value)
     {
         base.MetadataChanging(value);
-        if (value is not null)
-        {
-            FileInfo = new FileInfo(value.FullPath);
-        }
+        FileInfo = value?.File.FileInfo;
     }
 
     public TransferredFileViewModel(ILauncherServices launcherServices, IClipboardServices clipboardServices)

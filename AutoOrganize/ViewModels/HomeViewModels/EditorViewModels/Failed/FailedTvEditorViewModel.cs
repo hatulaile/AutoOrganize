@@ -86,11 +86,13 @@ public partial class FailedTvEditorViewModel :
     [RelayCommand]
     private void AutoFill()
     {
-        if (Nodes is not [IFileSystemNode { FullPath: var path }])
+        if (Nodes is not [IFileSystemNode node])
             return;
 
         var request = new EpisodeMetadataRequest();
-        TvParseResult parse = _nameParserService.ParseTv(path);
+        TvParseResult parse = node is IFileNode file
+            ? _nameParserService.ParseTv(file.File)
+            : _nameParserService.ParseTv(node.FullPath);
         request.SeriesName = parse.Title;
         request.Year = parse.Year;
         request.SeasonNumber = parse.Season ?? -1;
@@ -112,16 +114,15 @@ public partial class FailedTvEditorViewModel :
             List<FailedTvIdentifyResult> results = [];
             foreach (FailedFileNode fileNode in GetFailedFiles(Nodes))
             {
-                var parseResult = _nameParserService.ParseTv(fileNode.FullPath);
-                parseResult.Season ??= 1;
-                if (parseResult is not { Title: not null, Season: not null, Episode: not null })
+                var parseResult = _nameParserService.ParseTv(fileNode.File);
+                if (!parseResult.IsComplete())
                     continue;
 
                 EpisodeMetadata? episodeMetadata = await _metadataService.GetEpisodeAsync(new EpisodeMetadataRequest
                 {
                     SeriesName = parseResult.Title,
                     Year = parseResult.Year,
-                    SeasonNumber = parseResult.Season.Value,
+                    SeasonNumber = parseResult.Season ?? 1,
                     EpisodeNumber = parseResult.Episode.Value,
                     Language = "zh-cn"
                 }, token: token);
@@ -227,7 +228,7 @@ public partial class FailedTvEditorViewModel :
             SeriesSearchResult? selected = await TrySearchSeriesAsync(token);
             foreach (FailedFileNode fileNode in GetFailedFiles(Nodes))
             {
-                TvParseResult parseResult = _nameParserService.ParseTv(fileNode.FullPath);
+                TvParseResult parseResult = _nameParserService.ParseTv(fileNode.File);
                 int? season = Season ?? parseResult.Season;
                 int? episode = Episode ?? parseResult.Episode;
                 if (season is null || episode is null)
