@@ -1,13 +1,10 @@
+using AutoOrganize.Library.Models;
+
 namespace AutoOrganize.Library.Services.NameParsers.Parsers;
 
-public interface INameParserStrategy
-{
-    object Parse(string filePath);
-}
+public interface INameParserStrategy;
 
-public interface INameParserStrategy<out TResult> : INameParserStrategy where TResult : class
+public interface INameParserStrategy<in TResult> : INameParserStrategy where TResult : class, IParseResult
 {
-    new TResult Parse(string filePath);
-
-    object INameParserStrategy.Parse(string filePath) => Parse(filePath);
+    void Append(TResult target);
 }

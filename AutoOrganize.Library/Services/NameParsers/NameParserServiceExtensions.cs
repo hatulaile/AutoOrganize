@@ -4,9 +4,18 @@ namespace AutoOrganize.Library.Services.NameParsers;
 
 public static class NameParserServiceExtensions
 {
-    public static TvParseResult ParseTv(this INameParserService nameParser, string filePath) =>
-        nameParser.Parse<TvParseResult>(filePath);
+    extension(INameParserService nameParser)
+    {
+        public TvParseResult ParseTv(string filePath) =>
+            nameParser.Parse<TvParseResult>(filePath);
 
-    public static MovieParseResult ParseMovie(this INameParserService nameParser, string filePath) =>
-        nameParser.Parse<MovieParseResult>(filePath);
+        public TvParseResult ParseTv(SourceFile file) =>
+            nameParser.Parse<TvParseResult>(file);
+
+        public MovieParseResult ParseMovie(string filePath) =>
+            nameParser.Parse<MovieParseResult>(filePath);
+
+        public MovieParseResult ParseMovie(SourceFile file) =>
+            nameParser.Parse<MovieParseResult>(file);
+    }
 }

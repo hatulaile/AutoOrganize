@@ -7,43 +7,41 @@ public sealed class MoviePathParser : INameParserStrategy<MovieParseResult>
 {
     private readonly ParserOptions _options;
 
-    public MovieParseResult Parse(string filePath)
+    public MoviePathParser(ParserOptions options)
     {
-        var info = new FileInfo(filePath);
-        var result = new MovieParseResult();
-        result.Complement(ParseInternal(info.Name, true));
-
-        DirectoryInfo? parent = info.Directory;
-        for (int i = 0; i < _options.MaxNestingLevel; i++)
-        {
-            if (parent is null || result is not { Title: null, Year: null }) break;
-            result.Complement(ParseInternal(parent.Name, false));
-            parent = parent.Parent;
-        }
-
-        return result;
+        _options = options;
     }
 
-    private MovieParseResult ParseInternal(string directoryPath, bool isFile)
+    public void Append(MovieParseResult target)
     {
-        var result = new MovieParseResult();
+        AppendInternal(target.File.FileInfo.Name, target, true);
+        DirectoryInfo? parent = target.File.FileInfo.Directory;
+        for (int i = 0; i < _options.MaxNestingLevel; i++)
+        {
+            if (parent is null || target.IsComplete(requireAll: true)) break;
+            AppendInternal(parent.Name, target, false);
+            parent = parent.Parent;
+        }
+    }
 
+    private void AppendInternal(string name, MovieParseResult target, bool isFile)
+    {
         foreach (Regex seasonRegex in _options.YearRegexes)
         {
-            var match = seasonRegex.Matches(directoryPath).LastOrDefault();
-            if (match is null)
-                continue;
+            var match = seasonRegex.Matches(name).LastOrDefault();
+            if (match is null) continue;
             if (!int.TryParse(match.Groups["year"].Value, out int i))
                 continue;
 
-            result.Year = i;
-            directoryPath = directoryPath.Remove(match.Index, match.Length);
+            target.Year ??= i;
+            name = name.Remove(match.Index, match.Length);
             break;
         }
 
-        if (isFile) directoryPath = Path.GetFileNameWithoutExtension(directoryPath);
-        result.Title = CleanTitle(directoryPath);
-        return result;
+        if (isFile) name = Path.GetFileNameWithoutExtension(name);
+
+        if (string.IsNullOrWhiteSpace(target.Title))
+            target.Title = CleanTitle(name);
     }
 
     private string CleanTitle(string title)
@@ -57,10 +55,5 @@ public sealed class MoviePathParser : INameParserStrategy<MovieParseResult>
         int index = title.IndexOf("  ", StringComparison.Ordinal);
         if (index >= 0) title = title.Remove(index).Trim();
         return title;
-    }
-
-    public MoviePathParser(ParserOptions options)
-    {
-        _options = options;
     }
 }

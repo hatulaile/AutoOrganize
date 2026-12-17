@@ -7,27 +7,26 @@ public sealed class TvPathParser : INameParserStrategy<TvParseResult>
 {
     private readonly ParserOptions _options;
 
-    public TvParseResult Parse(string filePath)
+    public TvPathParser(ParserOptions options)
     {
-        var info = new FileInfo(filePath);
-        var result = new TvParseResult();
-        result.Complement(ParseInternal(info.Name, true));
-
-        DirectoryInfo? parent = info.Directory;
-        for (int i = 0; i < _options.MaxNestingLevel; i++)
-        {
-            if (parent is null || result is not { Title: null, Episode: null, Season: null, Year: null }) break;
-            result.Complement(ParseInternal(parent.Name, false));
-            parent = parent.Parent;
-        }
-
-        return result;
+        _options = options;
     }
 
-    private TvParseResult ParseInternal(string directoryPath, bool isFile)
+    public void Append(TvParseResult target)
     {
-        var result = new TvParseResult();
+        AppendInternal(Path.GetFileName(target.File.FileInfo.Name), target, true);
 
+        DirectoryInfo? parent = target.File.FileInfo.Directory;
+        for (int i = 0; i < _options.MaxNestingLevel; i++)
+        {
+            if (parent is null || target.IsComplete(requireAll: true)) break;
+            AppendInternal(parent.Name, target, false);
+            parent = parent.Parent;
+        }
+    }
+
+    private void AppendInternal(string directoryPath, TvParseResult target, bool isFile)
+    {
         foreach (Regex seasonRegex in _options.SeasonRegexes)
         {
             var match = seasonRegex.Matches(directoryPath).LastOrDefault();
@@ -36,7 +35,7 @@ public sealed class TvPathParser : INameParserStrategy<TvParseResult>
             if (!int.TryParse(match.Groups["season"].Value, out int i))
                 continue;
 
-            result.Season = i;
+            target.Season ??= i;
             directoryPath = directoryPath.Remove(match.Index, match.Length);
             break;
         }
@@ -50,7 +49,7 @@ public sealed class TvPathParser : INameParserStrategy<TvParseResult>
             if (!int.TryParse(match.Groups["episode"].Value, out int i))
                 continue;
 
-            result.Episode = i;
+            target.Episode ??= i;
             directoryPath = directoryPath.Remove(match.Index, match.Length);
             break;
         }
@@ -63,14 +62,15 @@ public sealed class TvPathParser : INameParserStrategy<TvParseResult>
             if (!int.TryParse(match.Groups["year"].Value, out int i))
                 continue;
 
-            result.Year = i;
+            target.Year ??= i;
             directoryPath = directoryPath.Remove(match.Index, match.Length);
             break;
         }
 
         if (isFile) directoryPath = Path.GetFileNameWithoutExtension(directoryPath);
-        result.Title = CleanTitle(directoryPath);
-        return result;
+
+        if (string.IsNullOrWhiteSpace(target.Title))
+            target.Title = CleanTitle(directoryPath);
     }
 
     private string CleanTitle(string title)
@@ -85,10 +85,5 @@ public sealed class TvPathParser : INameParserStrategy<TvParseResult>
         if (index >= 0) title = title.Remove(index).Trim();
 
         return title;
-    }
-
-    public TvPathParser(ParserOptions options)
-    {
-        _options = options;
     }
 }

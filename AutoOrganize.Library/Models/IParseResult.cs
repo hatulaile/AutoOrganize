@@ -1,6 +1,14 @@
 ﻿namespace AutoOrganize.Library.Models;
 
-public interface IParseResult<in TResult> where TResult : class
+public interface IParseResult
 {
-    void Complement(TResult other);
+    SourceFile File { get; }
+
+    bool IsComplete(bool requireAll = false);
+}
+
+public interface IParseResult<out TResult> : IParseResult
+    where TResult : class, IParseResult<TResult>
+{
+    static abstract TResult Create(SourceFile file);
 }
