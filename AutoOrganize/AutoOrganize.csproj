@@ -9,10 +9,11 @@
 
     <PropertyGroup>
 <!--        <VersionPrefix></VersionPrefix>-->
-        <Version>0.0.0.1</Version>
-        <VersionSuffix>alpha2</VersionSuffix>
+        <Version>0.1.0.0</Version>
+<!--        <VersionSuffix></VersionSuffix>-->
+        <VersionSuffixLabel Condition="'$(VersionSuffix)' != ''">-$(VersionSuffix)</VersionSuffixLabel>
         <FileVersion>$(Version)</FileVersion>
-        <InformationalVersion>$(VersionPrefix)$(FileVersion).$(VersionSuffix)-$(Configuration)</InformationalVersion>
+        <InformationalVersion>$(Version)$(VersionSuffixLabel)-$(Configuration)</InformationalVersion>
         <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     </PropertyGroup>
 
