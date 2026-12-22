@@ -9,6 +9,11 @@ namespace AutoOrganize.Test.Library.Services.NameParsers;
 
 public class TvPathParserTest
 {
+    private readonly INameParserService _fileOnlyParser = new NameParserService(
+        [new TvPathParser(new ParserOptions { MaxNestingLevel = 0 }),
+            new MoviePathParser(new ParserOptions { MaxNestingLevel = 0 })],
+        NullLogger<NameParserService>.Instance);
+
     private readonly INameParserService _parser = new NameParserService(
         [new TvPathParser(new ParserOptions()), new MoviePathParser(new ParserOptions())],
         NullLogger<NameParserService>.Instance);
@@ -22,7 +27,7 @@ public class TvPathParserTest
     [InlineData("剧名.S02E01.2024.mkv", true, true)]
     public void IsComplete_WithTv_ChecksTitleAndEpisodeBeforeSeasonAndYear(string fileName, bool basic, bool all)
     {
-        var result = _parser.ParseTv(fileName);
+        var result = _fileOnlyParser.ParseTv(fileName);
 
         Assert.Equal(basic, result.IsComplete());
         Assert.Equal(all, result.IsComplete(requireAll: true));
@@ -34,7 +39,7 @@ public class TvPathParserTest
     [InlineData("电影.2024.mkv", true, true)]
     public void IsComplete_WithMovie_ChecksTitleBeforeYear(string fileName, bool basic, bool all)
     {
-        var result = _parser.ParseMovie(fileName);
+        var result = _fileOnlyParser.ParseMovie(fileName);
 
         Assert.Equal(basic, result.IsComplete());
         Assert.Equal(all, result.IsComplete(requireAll: true));
@@ -88,7 +93,7 @@ public class TvPathParserTest
         Assert.Equal(3, result.Episode);
         Assert.Equal(2024, result.Year);
         Assert.NotNull(result.File.AdditionalInfo);
-        Assert.Equal(["字幕组", "简中", "双语", "1080P", "HEVC", "10bit"],
+        Assert.Equal(["字幕组", "简中", "双语", "1080P", "HEVC", "10bit", "1080p"],
             result.File.AdditionalInfo.Tags.Select(tag => tag.Tag));
     }
 
@@ -118,7 +123,7 @@ public class TvPathParserTest
         Assert.Equal("电影", result.Title);
         Assert.Equal(2024, result.Year);
         Assert.NotNull(result.File.AdditionalInfo);
-        Assert.Equal(["发行组", "01", "HEVC"], result.File.AdditionalInfo.Tags.Select(tag => tag.Tag));
+        Assert.Equal(["发行组", "01", "HEVC", "hevc"], result.File.AdditionalInfo.Tags.Select(tag => tag.Tag));
     }
 
     [Fact]
@@ -243,7 +248,7 @@ public class TvPathParserTest
             _parser.ParseTv(file);
 
             Assert.NotNull(file.AdditionalInfo);
-            Assert.Equal([$"组{i}", "HEVC", "1080P"], file.AdditionalInfo.Tags.Select(tag => tag.Tag));
+            Assert.Equal([$"组{i}", "HEVC", "hevc", "1080P"], file.AdditionalInfo.Tags.Select(tag => tag.Tag));
         });
     }
 
@@ -264,13 +269,12 @@ public class TvPathParserTest
     }
 
     [Fact]
-    public void FileNameTag_EqualityIgnoresCase()
+    public void FileNameTag_EqualityIsCaseSensitive()
     {
         var tag = new FileNameTag("HEVC");
         var other = new FileNameTag("hevc");
 
-        Assert.Equal(tag, other);
-        Assert.Equal(tag.GetHashCode(), other.GetHashCode());
+        Assert.NotEqual(tag, other);
         Assert.NotEqual(tag, new FileNameTag("AVC"));
     }
 

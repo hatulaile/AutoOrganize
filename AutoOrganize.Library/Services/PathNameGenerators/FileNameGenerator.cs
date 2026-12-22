@@ -1,6 +1,9 @@
 ﻿using AutoOrganize.Library.Exceptions;
+using AutoOrganize.Library.Models;
 using AutoOrganize.Library.Services.Metadata.Models.Metadata.Movie;
 using AutoOrganize.Library.Services.Metadata.Models.Metadata.Tv;
+using AutoOrganize.Library.Services.PathNameGenerators.Contexts;
+using AutoOrganize.Library.Services.PathNameGenerators.Patterns;
 using AutoOrganize.Library.Utils;
 using Microsoft.Extensions.Logging;
 
@@ -10,12 +13,25 @@ public sealed class FileNameGenerator : IFileNameGenerator
 {
     private const int INITIAL_CAPACITY = 256;
 
-    private readonly ILogger<FileNameGenerator> _logger;
     public const string TV_SERIES_PATTERN = "{sn}.{year}";
     public const string TV_SEASON_PATTERN = "Season {s00}";
     public const string TV_EPISODE_PATTERN = "{sn}.S{s00}E{e00} - {en}.{ext}";
     public const string MOVIE_PATTERN = "{name}.{year}.{ext}";
     public const string MOVIE_FOLDER_PATTERN = "{name}.{year}";
+
+    private readonly ILogger<FileNameGenerator> _logger;
+    private readonly ParserOptions _options;
+    private FileNamePattern<FolderNameGenerationContext>? _seriesPattern;
+    private FileNamePattern<FolderNameGenerationContext>? _seasonPattern;
+    private FileNamePattern<FileNameGenerationContext>? _episodePattern;
+    private FileNamePattern<FileNameGenerationContext>? _moviePattern;
+    private FileNamePattern<FolderNameGenerationContext>? _movieFolderPattern;
+
+    public FileNameGenerator(ILogger<FileNameGenerator> logger, ParserOptions options)
+    {
+        _logger = logger;
+        _options = options;
+    }
 
     public string GetTvSeriesFileName(SeriesMetadata seriesMetadata, ReadOnlySpan<char> pattern = default)
     {
@@ -28,23 +44,7 @@ public sealed class FileNameGenerator : IFileNameGenerator
                 pattern.ToString(), seriesMetadata.Name, seriesMetadata.OriginalName, seriesMetadata.AirDate?.Year);
         }
 
-        var name = seriesMetadata.Name.AsSpan();
-        var originalName = seriesMetadata.OriginalName.AsSpan();
-
-        using var builder = new FileNameBuilder(stackalloc char[INITIAL_CAPACITY]);
-        foreach (var segment in new FileNamePatternEnumerator(pattern))
-        {
-            if (!segment.IsToken)
-                builder.Append(segment.Value);
-            else if (segment.Matches("sn"))
-                builder.AppendValidName(name);
-            else if (segment.Matches("son"))
-                builder.AppendValidName(originalName);
-            else if (segment.Matches("year") && seriesMetadata.AirDate is { } date)
-                builder.AppendNumber(date.Year);
-        }
-
-        string result = builder.ToString();
+        string result = Generate(ref _seriesPattern, pattern, new FolderNameGenerationContext(seriesMetadata));
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug("剧集名称生成完成: {Result}", result);
 
@@ -63,38 +63,16 @@ public sealed class FileNameGenerator : IFileNameGenerator
                 seasonMetadata.AirDate?.Year);
         }
 
-        if (seasonMetadata.SeasonNumber is not { } seasonNumber)
+        if (seasonMetadata.SeasonNumber is null)
             throw new MetadataFieldNullException(nameof(SeasonMetadata), nameof(seasonMetadata.SeasonNumber));
 
-        var name = seasonMetadata.Name.AsSpan();
-        ReadOnlySpan<char> seriesName = seasonMetadata.Series?.Name is null ? [] : seasonMetadata.Series.Name.AsSpan();
-        ReadOnlySpan<char> seriesOriginalName =
-            seasonMetadata.Series?.OriginalName is null ? [] : seasonMetadata.Series.OriginalName.AsSpan();
-
-        using var builder = new FileNameBuilder(stackalloc char[INITIAL_CAPACITY]);
-        foreach (var segment in new FileNamePatternEnumerator(pattern))
-        {
-            if (!segment.IsToken)
-                builder.Append(segment.Value);
-            else if (segment.Matches("sn"))
-                builder.AppendValidName(seriesName);
-            else if (segment.Matches("son"))
-                builder.AppendValidName(seriesOriginalName);
-            else if (segment.Matches("snn"))
-                builder.AppendValidName(name);
-            else if (segment.Matches("year") && seasonMetadata.AirDate is { } date)
-                builder.AppendNumber(date.Year);
-            else if (segment.TryGetZeroPaddedCount("s", out int count))
-                builder.AppendNumber(seasonNumber, count);
-        }
-
-        string result = builder.ToString();
+        string result = Generate(ref _seasonPattern, pattern, new FolderNameGenerationContext(seasonMetadata));
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug("季度名称生成完成: {Result}", result);
         return result;
     }
 
-    public string GetTvEpisodeFileName(string path, EpisodeMetadata episodeMetadata,
+    public string GetTvEpisodeFileName(SourceFile sourceFile, EpisodeMetadata episodeMetadata,
         ReadOnlySpan<char> pattern = default)
     {
         if (pattern.IsEmpty)
@@ -104,59 +82,27 @@ public sealed class FileNameGenerator : IFileNameGenerator
         {
             _logger.LogDebug(
                 "生成单集文件名: 模板={Pattern}, 源文件={SourceFile}, 剧集={SeriesName}, 季={SeasonNumber}, 集={EpisodeNumber}, 名称={EpisodeName}",
-                pattern.ToString(), Path.GetFileName(path), episodeMetadata.Series?.Name, episodeMetadata.SeasonNumber,
+                pattern.ToString(), sourceFile.FileInfo.Name, episodeMetadata.Series?.Name,
+                episodeMetadata.SeasonNumber,
                 episodeMetadata.EpisodeNumber, episodeMetadata.Name);
         }
 
-        if (episodeMetadata.SeasonNumber is not { } seasonNumber)
-            throw new MetadataFieldNullException(nameof(EpisodeMetadata), nameof(seasonNumber));
+        if (episodeMetadata.SeasonNumber is null)
+            throw new MetadataFieldNullException(nameof(EpisodeMetadata), nameof(episodeMetadata.SeasonNumber));
 
-        if (episodeMetadata.EpisodeNumber is not { } episodeNumber)
-            throw new MetadataFieldNullException(nameof(EpisodeMetadata), nameof(episodeNumber));
+        if (episodeMetadata.EpisodeNumber is null)
+            throw new MetadataFieldNullException(nameof(EpisodeMetadata), nameof(episodeMetadata.EpisodeNumber));
 
-        ReadOnlySpan<char> seriesName =
-            episodeMetadata.Series?.Name is null ? [] : episodeMetadata.Series.Name.AsSpan();
-        ReadOnlySpan<char> seriesOriginalName =
-            episodeMetadata.Series?.OriginalName is null ? [] : episodeMetadata.Series.OriginalName.AsSpan();
-        ReadOnlySpan<char> seasonName =
-            episodeMetadata.Season?.Name is null ? [] : episodeMetadata.Season.Name.AsSpan();
-        ReadOnlySpan<char> name = episodeMetadata.Name;
-        ReadOnlySpan<char> ext = Path.GetExtension(path).TrimStart('.');
-        ReadOnlySpan<char> fileName = Path.GetFileNameWithoutExtension(path);
-
-        using var builder = new FileNameBuilder(stackalloc char[INITIAL_CAPACITY]);
-        foreach (var segment in new FileNamePatternEnumerator(pattern))
-        {
-            if (!segment.IsToken)
-                builder.Append(segment.Value);
-            else if (segment.Matches("sn"))
-                builder.AppendValidName(seriesName);
-            else if (segment.Matches("son"))
-                builder.AppendValidName(seriesOriginalName);
-            else if (segment.Matches("snn"))
-                builder.AppendValidName(seasonName);
-            else if (segment.Matches("en"))
-                builder.AppendValidName(name);
-            else if (segment.Matches("fn"))
-                builder.AppendValidName(fileName);
-            else if (segment.Matches("ext"))
-                builder.AppendValidName(ext);
-            else if (segment.Matches("year") && episodeMetadata.AirDate is { } date)
-                builder.AppendNumber(date.Year);
-            else if (segment.TryGetZeroPaddedCount("s", out int count))
-                builder.AppendNumber(seasonNumber, count);
-            else if (segment.TryGetZeroPaddedCount("e", out count))
-                builder.AppendNumber(episodeNumber, count);
-        }
-
-        string result = builder.ToString();
+        string result = Generate(ref _episodePattern, pattern,
+            new FileNameGenerationContext(sourceFile, episodeMetadata));
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug("单集文件名生成完成: {Result}", result);
 
         return result;
     }
 
-    public string GetMovieFileName(string path, MovieMetadata movieMetadata, ReadOnlySpan<char> pattern = default)
+    public string GetMovieFileName(SourceFile sourceFile, MovieMetadata movieMetadata,
+        ReadOnlySpan<char> pattern = default)
     {
         if (pattern.IsEmpty)
             pattern = MOVIE_PATTERN;
@@ -164,32 +110,10 @@ public sealed class FileNameGenerator : IFileNameGenerator
         if (_logger.IsEnabled(LogLevel.Debug))
         {
             _logger.LogDebug("生成电影文件名: 模板={Pattern}, 源文件={SourceFile}, 名称={Name}, 年份={Year}",
-                pattern.ToString(), Path.GetFileName(path), movieMetadata.Name, movieMetadata.AirDate?.Year);
+                pattern.ToString(), sourceFile.FileInfo.Name, movieMetadata.Name, movieMetadata.AirDate?.Year);
         }
 
-        ReadOnlySpan<char> name = movieMetadata.Name is null ? [] : movieMetadata.Name.AsSpan();
-        ReadOnlySpan<char> originalName = movieMetadata.OriginalName is null ? [] : movieMetadata.OriginalName.AsSpan();
-        ReadOnlySpan<char> fileName = Path.GetFileNameWithoutExtension(path);
-        ReadOnlySpan<char> ext = Path.GetExtension(path).TrimStart('.');
-
-        using var builder = new FileNameBuilder(stackalloc char[INITIAL_CAPACITY]);
-        foreach (var segment in new FileNamePatternEnumerator(pattern))
-        {
-            if (!segment.IsToken)
-                builder.Append(segment.Value);
-            else if (segment.Matches("name"))
-                builder.AppendValidName(name);
-            else if (segment.Matches("oname"))
-                builder.AppendValidName(originalName);
-            else if (segment.Matches("year") && movieMetadata.AirDate is { } date)
-                builder.AppendNumber(date.Year);
-            else if (segment.Matches("fn"))
-                builder.AppendValidName(fileName);
-            else if (segment.Matches("ext"))
-                builder.AppendValidName(ext);
-        }
-
-        string result = builder.ToString();
+        string result = Generate(ref _moviePattern, pattern, new FileNameGenerationContext(sourceFile, movieMetadata));
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug("电影文件名生成完成: {Result}", result);
 
@@ -207,31 +131,41 @@ public sealed class FileNameGenerator : IFileNameGenerator
                 pattern.ToString(), movieMetadata.Name, movieMetadata.OriginalName, movieMetadata.AirDate?.Year);
         }
 
-        ReadOnlySpan<char> name = movieMetadata.Name is null ? [] : movieMetadata.Name;
-        ReadOnlySpan<char> originalName = movieMetadata.OriginalName is null ? [] : movieMetadata.OriginalName;
-
-        using var builder = new FileNameBuilder(stackalloc char[INITIAL_CAPACITY]);
-        foreach (var segment in new FileNamePatternEnumerator(pattern))
-        {
-            if (!segment.IsToken)
-                builder.Append(segment.Value);
-            else if (segment.Matches("name"))
-                builder.AppendValidName(name);
-            else if (segment.Matches("oname"))
-                builder.AppendValidName(originalName);
-            else if (segment.Matches("year") && movieMetadata.AirDate is { } date)
-                builder.AppendNumber(date.Year);
-        }
-
-        string result = PathUtils.GetValidFileName(builder.ToString());
+        string result = PathUtils.GetValidFileName(
+            Generate(ref _movieFolderPattern, pattern, new FolderNameGenerationContext(movieMetadata)));
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug("电影目录名生成完成: {Result}", result);
 
         return result;
     }
 
-    public FileNameGenerator(ILogger<FileNameGenerator> logger)
+    private string Generate<TContext>(ref FileNamePattern<TContext>? cached, ReadOnlySpan<char> text,
+        in TContext context)
+        where TContext : struct, IFileNameGenerationContext
     {
-        _logger = logger;
+        var pattern = GetPattern(ref cached, text);
+        var builder = new FileNameBuilder(stackalloc char[INITIAL_CAPACITY]);
+        try
+        {
+            pattern.Append(ref builder, in context);
+            return builder.ToString();
+        }
+        finally
+        {
+            builder.Dispose();
+        }
+    }
+
+    private FileNamePattern<TContext> GetPattern<TContext>(ref FileNamePattern<TContext>? cached,
+        ReadOnlySpan<char> text)
+        where TContext : struct, IFileNameGenerationContext
+    {
+        var pattern = Volatile.Read(ref cached);
+        if (pattern is not null && pattern.Matches(text))
+            return pattern;
+
+        pattern = FileNamePattern<TContext>.Parse(text, _options);
+        Volatile.Write(ref cached, pattern);
+        return pattern;
     }
 }

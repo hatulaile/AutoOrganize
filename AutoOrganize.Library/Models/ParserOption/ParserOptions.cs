@@ -35,5 +35,12 @@ public sealed partial class ParserOptions
         CleanRegex3
     ];
 
+    public Dictionary<string, string> TagRules { get; } = new(StringComparer.Ordinal)
+    {
+        ["size"] = """
+                   $"^\d{3,4}[pP]$"
+                   """
+    };
+
     public ushort MaxNestingLevel { get; set; } = 5;
 }

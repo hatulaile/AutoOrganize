@@ -108,7 +108,7 @@ public sealed class FileTransferBatchService : IFileTransferBatchService
         string fullName = fileMetadataEntry.File.FileInfo.FullName;
         var path = fileMetadataEntry.Metadata switch
         {
-            EpisodeMetadata episodeMetadata => GetOutputTvFilePath(episodeMetadata, fullName,
+            EpisodeMetadata episodeMetadata => GetOutputTvFilePath(episodeMetadata,
                 fileNameGeneratorConfig.TvFileNameGenerationConfig),
             MovieMetadata movieMetadata => GetOutputMovieFilePath(movieMetadata, fullName,
                 fileNameGeneratorConfig.MovieFileNameGeneratorConfig),
@@ -118,8 +118,7 @@ public sealed class FileTransferBatchService : IFileTransferBatchService
 
         return Path.Combine(directoryPath, path);
 
-        string GetOutputTvFilePath(EpisodeMetadata episodeMetadata, string filePath,
-            TvFileNameGenerationConfig config)
+        string GetOutputTvFilePath(EpisodeMetadata episodeMetadata, TvFileNameGenerationConfig config)
         {
             string seriesPath = episodeMetadata.Series is not null
                 ? _fileNameGenerator.GetTvSeriesFileName(episodeMetadata.Series, config.SeriesMetadataFolderPattern)
@@ -128,7 +127,8 @@ public sealed class FileTransferBatchService : IFileTransferBatchService
                 ? _fileNameGenerator.GetTvSeasonFileName(episodeMetadata.Season, config.SeasonMetadataFolderPattern)
                 : "Unknown";
             string episodePath =
-                _fileNameGenerator.GetTvEpisodeFileName(filePath, episodeMetadata, config.EpisodeNamePattern);
+                _fileNameGenerator.GetTvEpisodeFileName(fileMetadataEntry.File, episodeMetadata,
+                    config.EpisodeNamePattern);
 
             return Path.Combine(directoryPath, seriesPath, seasonPath, episodePath);
         }
@@ -137,7 +137,7 @@ public sealed class FileTransferBatchService : IFileTransferBatchService
             MovieFileNameGeneratorConfig config)
         {
             string movieFileName =
-                _fileNameGenerator.GetMovieFileName(filePath, episodeMetadata, config.MoviePattern);
+                _fileNameGenerator.GetMovieFileName(fileMetadataEntry.File, episodeMetadata, config.MoviePattern);
             if (!FileTransferConfig.IsCreateMovieFolder)
                 return movieFileName;
 
