@@ -5,12 +5,14 @@
         <Nullable>enable</Nullable>
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+        <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+        <VerifyReferenceAotCompatibility>true</VerifyReferenceAotCompatibility>
     </PropertyGroup>
 
     <PropertyGroup>
-<!--        <VersionPrefix></VersionPrefix>-->
+        <!--        <VersionPrefix></VersionPrefix>-->
         <Version>0.1.0.0</Version>
-<!--        <VersionSuffix></VersionSuffix>-->
+        <!--        <VersionSuffix></VersionSuffix>-->
         <VersionSuffixLabel Condition="'$(VersionSuffix)' != ''">-$(VersionSuffix)</VersionSuffixLabel>
         <FileVersion>$(Version)</FileVersion>
         <InformationalVersion>$(Version)$(VersionSuffixLabel)-$(Configuration)</InformationalVersion>
@@ -27,19 +29,20 @@
     </PropertyGroup>
 
     <PropertyGroup>
-        <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+        <IsTrimmable>true</IsTrimmable>
         <PublishTrimmed>true</PublishTrimmed>
+        <TrimMode>full</TrimMode>
     </PropertyGroup>
 
     <ItemGroup>
-        <CompilerVisibleProperty Include="StaticViewLocatorViewModelNamespacePrefixes" />
-        <CompilerVisibleProperty Include="StaticViewLocatorIncludeReferencedAssemblies" />
-        <CompilerVisibleProperty Include="StaticViewLocatorIncludeInternalViewModels" />
-        <CompilerVisibleProperty Include="StaticViewLocatorAdditionalViewBaseTypes" />
-        <CompilerVisibleProperty Include="StaticViewLocatorNamespaceReplacementRules" />
-        <CompilerVisibleProperty Include="StaticViewLocatorTypeNameReplacementRules" />
-        <CompilerVisibleProperty Include="StaticViewLocatorStripGenericArityFromViewName" />
-        <CompilerVisibleProperty Include="StaticViewLocatorInterfacePrefixesToStrip" />
+        <CompilerVisibleProperty Include="StaticViewLocatorViewModelNamespacePrefixes"/>
+        <CompilerVisibleProperty Include="StaticViewLocatorIncludeReferencedAssemblies"/>
+        <CompilerVisibleProperty Include="StaticViewLocatorIncludeInternalViewModels"/>
+        <CompilerVisibleProperty Include="StaticViewLocatorAdditionalViewBaseTypes"/>
+        <CompilerVisibleProperty Include="StaticViewLocatorNamespaceReplacementRules"/>
+        <CompilerVisibleProperty Include="StaticViewLocatorTypeNameReplacementRules"/>
+        <CompilerVisibleProperty Include="StaticViewLocatorStripGenericArityFromViewName"/>
+        <CompilerVisibleProperty Include="StaticViewLocatorInterfacePrefixesToStrip"/>
     </ItemGroup>
 
     <PropertyGroup>
@@ -47,35 +50,40 @@
     </PropertyGroup>
 
     <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
-        <VerifyReferenceAotCompatibility>true</VerifyReferenceAotCompatibility>
         <DebugType>portable</DebugType>
     </PropertyGroup>
 
+    <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+        <DebugType>None</DebugType>
+    </PropertyGroup>
+
     <ItemGroup>
-        <AvaloniaResource Include="Assets\**" />
+        <AvaloniaResource Include="Assets\**"/>
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="AsyncImageLoader.Avalonia" Version="4.0.0" />
-        <PackageReference Include="Avalonia" Version="12.2.2" />
-        <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
-        <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
-        <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
-        <PackageReference Include="Irihi.Ursa" Version="2.3.2" />
-        <PackageReference Include="Irihi.Ursa.Themes.Semi" Version="2.3.2" />
-        <PackageReference Include="Microsoft.NET.ILLink.Tasks" Version="11.0.1" />
-        <PackageReference Include="ProDataGrid" Version="12.2.0.1" />
-        <PackageReference Include="Semi.Avalonia" Version="12.2.0" />
-        <PackageReference Include="Svg.Controls.Skia.Avalonia" Version="12.2.0.2" />
-        <PackageReference Include="Xaml.Behaviors.Avalonia" Version="12.2.0" />
-        <PackageReference Include="HotAvalonia" Version="3.1.5" PrivateAssets="All" Publish="True" Condition="'$(Configuration)' == 'Debug'" />
-        <PackageReference Include="Avalonia.Markup.Xaml.Loader" Version="12.2.2" PrivateAssets="All" />
+        <PackageReference Include="AsyncImageLoader.Avalonia" Version="4.0.0"/>
+        <PackageReference Include="Avalonia" Version="12.2.1"/>
+        <PackageReference Include="Avalonia.Desktop" Version="12.2.1"/>
+        <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1"/>
+        <PackageReference Include="Irihi.Ursa" Version="2.3.2"/>
+        <PackageReference Include="Irihi.Ursa.Themes.Semi" Version="2.3.2"/>
+        <PackageReference Include="ProDataGrid" Version="12.2.0.1"/>
+        <PackageReference Include="Semi.Avalonia" Version="12.1.0.2"/>
+        <PackageReference Include="Svg.Controls.Skia.Avalonia" Version="12.2.0.1"/>
+        <PackageReference Include="Xaml.Behaviors.Avalonia" Version="12.2.0"/>
+        <PackageReference Include="Avalonia.Markup.Xaml.Loader" Version="12.2.1"
+                          PrivateAssets="All" Publish="True" Condition="'$(Configuration)' == 'Debug'"/>
+        <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3"
+                          PrivateAssets="All" Publish="True" Condition="'$(Configuration)' == 'Debug'"/>
+        <PackageReference Include="HotAvalonia" Version="3.1.4"
+                          PrivateAssets="All" Publish="True" Condition="'$(Configuration)' == 'Debug'"/>
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\AutoOrganize.Library\AutoOrganize.Library.csproj" />
-        <ProjectReference Include="..\ViewModelRegistrationGenerator\ViewModelRegistrationGenerator.csproj" ReferenceOutputAssembly="false" OutputItemType="Analyzer" />
-        <ProjectReference Include="..\StaticViewLocatorGenerator\StaticViewLocatorGenerator.csproj" ReferenceOutputAssembly="false" OutputItemType="Analyzer" />
+        <ProjectReference Include="..\AutoOrganize.Library\AutoOrganize.Library.csproj"/>
+        <ProjectReference Include="..\ViewModelRegistrationGenerator\ViewModelRegistrationGenerator.csproj" ReferenceOutputAssembly="false" OutputItemType="Analyzer"/>
+        <ProjectReference Include="..\StaticViewLocatorGenerator\StaticViewLocatorGenerator.csproj" ReferenceOutputAssembly="false" OutputItemType="Analyzer"/>
     </ItemGroup>
 
     <PropertyGroup>

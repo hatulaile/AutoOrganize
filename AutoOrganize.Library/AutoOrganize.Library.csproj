@@ -1,18 +1,28 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <Nullable>enable</Nullable>
+        <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+        <VerifyReferenceAotCompatibility>true</VerifyReferenceAotCompatibility>
 
         <Version>0.0.0</Version>
         <AssemblyVersion>$(Version).0</AssemblyVersion>
     </PropertyGroup>
 
     <PropertyGroup>
-        <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
         <IsTrimmable>true</IsTrimmable>
+        <PublishTrimmed>true</PublishTrimmed>
+        <TrimMode>full</TrimMode>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+        <DebugType>portable</DebugType>
+    </PropertyGroup>
+
+    <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+        <DebugType>None</DebugType>
     </PropertyGroup>
 
     <PropertyGroup>
@@ -20,22 +30,20 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-      <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="11.0.1" />
-      <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
-      <PackageReference Include="Microsoft.NET.ILLink.Tasks" Version="11.0.1" />
-      <PackageReference Include="Nito.AsyncEx.Coordination" Version="5.1.2" />
-      <PackageReference Include="Serilog" Version="4.4.2" />
-      <PackageReference Include="Serilog.Enrichers.Thread" Version="4.0.0" />
-      <PackageReference Include="Serilog.Extensions.Logging" Version="11.0.1" />
-      <PackageReference Include="Serilog.Sinks.Async" Version="2.2.0" />
-      <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2" />
-      <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
-      <PackageReference Include="TMDbLib" Version="4.0.0" />
+        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2"/>
+        <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="11.0.1"/>
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1"/>
+        <PackageReference Include="Nito.AsyncEx.Coordination" Version="5.1.2"/>
+        <PackageReference Include="Serilog" Version="4.4.2"/>
+        <PackageReference Include="Serilog.Enrichers.Thread" Version="4.0.0"/>
+        <PackageReference Include="Serilog.Extensions.Logging" Version="11.0.1"/>
+        <PackageReference Include="Serilog.Sinks.Async" Version="2.2.0"/>
+        <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2"/>
+        <PackageReference Include="Serilog.Sinks.File" Version="8.0.0"/>
+        <PackageReference Include="TMDbLib" Version="4.0.0"/>
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\AutoConfigGenerator\AutoConfigGenerator.csproj" ReferenceOutputAssembly="false" OutputItemType="Analyzer" />
+        <ProjectReference Include="..\AutoConfigGenerator\AutoConfigGenerator.csproj" ReferenceOutputAssembly="false" OutputItemType="Analyzer"/>
     </ItemGroup>
-
 </Project>
