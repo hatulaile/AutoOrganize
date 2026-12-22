@@ -257,7 +257,6 @@ public sealed class MetadataService : IMetadataService, IMetadataFetchService
             if (parent is null)
                 return metadata;
 
-            child.Parent = parent;
             parent.AddChild(child);
 
             if (parentRequest.Request is not IHasParentRequest hasParentRequest)
@@ -356,10 +355,7 @@ public sealed class MetadataService : IMetadataService, IMetadataFetchService
 
             var deduped = await DeduplicateResultAsync(cacheNames, fetched, token).ConfigureAwait(false);
             if (!ReferenceEquals(fetched, deduped) && fetched is IChildOf { Parent: IParentOf oldParent } child)
-            {
                 oldParent.RemoveChild(child);
-                child.Parent = null;
-            }
 
             return deduped;
         }

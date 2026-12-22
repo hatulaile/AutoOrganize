@@ -22,11 +22,21 @@ public sealed class SeasonMetadata :
 
     public IReadOnlyList<EpisodeMetadata> Children => _children;
 
-    public void AddChild(EpisodeMetadata child) =>
-        _children.Add(child);
+    public void AddChild(EpisodeMetadata child)
+    {
+        if (ReferenceEquals(child.Season, this))
+            return;
 
-    public void RemoveChild(EpisodeMetadata child) =>
-        _children.Remove(child);
+        child.Season?.RemoveChild(child);
+        _children.Add(child);
+        ((IChildOf)child).Parent = this;
+    }
+
+    public void RemoveChild(EpisodeMetadata child)
+    {
+        if (_children.Remove(child) && ReferenceEquals(child.Season, this))
+            ((IChildOf)child).Parent = null;
+    }
 
     SeriesMetadata? IChildOf<SeasonMetadata, SeriesMetadata>.Parent
     {

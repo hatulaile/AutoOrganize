@@ -30,11 +30,21 @@ public sealed class SeriesMetadata : TvMetadata<SeriesMetadata>,
 
     public IReadOnlyList<SeasonMetadata> Children => _children;
 
-    public void AddChild(SeasonMetadata child) =>
-        _children.Add(child);
+    public void AddChild(SeasonMetadata child)
+    {
+        if (ReferenceEquals(child.Series, this))
+            return;
 
-    public void RemoveChild(SeasonMetadata child) =>
-        _children.Remove(child);
+        child.Series?.RemoveChild(child);
+        _children.Add(child);
+        ((IChildOf)child).Parent = this;
+    }
+
+    public void RemoveChild(SeasonMetadata child)
+    {
+        if (_children.Remove(child) && ReferenceEquals(child.Series, this))
+            ((IChildOf)child).Parent = null;
+    }
 
     public override SeriesMetadata Merge(SeriesMetadata other)
     {
