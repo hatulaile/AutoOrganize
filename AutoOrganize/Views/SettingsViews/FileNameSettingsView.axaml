@@ -3,11 +3,22 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:u="https://irihi.tech/ursa"
-             xmlns:v="using:AutoOrganize.Views.SettingsViews"
              xmlns:vm="using:AutoOrganize.ViewModels.SettingsViewModels"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:DataType="vm:FileNameSettingsViewModel"
              x:Class="AutoOrganize.Views.SettingsViews.FileNameSettingsView">
+
+    <UserControl.DataTemplates>
+        <DataTemplate DataType="vm:FileNamePreview">
+            <Panel>
+                <SelectableTextBlock IsVisible="{Binding !HasError}" TextWrapping="Wrap"
+                                     Text="{Binding Text, StringFormat='预览：{0}'}" />
+                <SelectableTextBlock IsVisible="{Binding HasError}" TextWrapping="Wrap"
+                                     Foreground="{DynamicResource SemiColorDanger}"
+                                     Text="{Binding Text, StringFormat='解析失败：{0}'}" />
+            </Panel>
+        </DataTemplate>
+    </UserControl.DataTemplates>
 
     <Border Padding="20">
         <StackPanel Spacing="24">
@@ -38,9 +49,7 @@
                                     <PathIcon Data="{DynamicResource SemiIconInfoCircle}"/>
                                 </Border>
                             </Panel>
-                            <SelectableTextBlock>
-                                <Run Text="预览:"/> <Run Text="{Binding TvSeriesGeneratorPatternPreview}"/>
-                            </SelectableTextBlock>
+                            <ContentControl Content="{Binding TvSeriesPreview}" />
                         </StackPanel>
                         <Separator Height="1"/>
                         <StackPanel Spacing="6">
@@ -65,9 +74,7 @@
                                     <PathIcon Data="{DynamicResource SemiIconInfoCircle}"/>
                                 </Border>
                             </Panel>
-                            <SelectableTextBlock>
-                                <Run Text="预览:"/> <Run Text="{Binding TvSeasonGeneratorPatternPreview }"/>
-                            </SelectableTextBlock>
+                            <ContentControl Content="{Binding TvSeasonPreview}" />
                         </StackPanel>
                         <Separator Height="1"/>
                         <StackPanel Spacing="6">
@@ -98,9 +105,7 @@
                                     <PathIcon Data="{DynamicResource SemiIconInfoCircle}"/>
                                 </Border>
                             </Panel>
-                            <SelectableTextBlock>
-                                <Run Text="预览:"/> <Run Text="{Binding TvEpisodeGeneratorPatternPreview}"/>
-                            </SelectableTextBlock>
+                            <ContentControl Content="{Binding TvEpisodePreview}" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -133,9 +138,7 @@
                                     <PathIcon Data="{DynamicResource SemiIconInfoCircle}"/>
                                 </Border>
                             </Panel>
-                            <SelectableTextBlock>
-                                <Run Text="预览:"/> <Run Text="{Binding MovieFolderGeneratorPatternPreview}"/>
-                            </SelectableTextBlock>
+                            <ContentControl Content="{Binding MovieFolderPreview}" />
                         </StackPanel>
                         <Separator Height="1"/>
                         <StackPanel Spacing="6">
@@ -162,9 +165,7 @@
                                     <PathIcon Data="{DynamicResource SemiIconInfoCircle}"/>
                                 </Border>
                             </Panel>
-                            <SelectableTextBlock>
-                                <Run Text="预览:"/> <Run Text="{Binding MovieGeneratorPatternPreview}"/>
-                            </SelectableTextBlock>
+                            <ContentControl Content="{Binding MoviePreview}" />
                         </StackPanel>
                     </StackPanel>
                 </Border>

@@ -1,12 +1,16 @@
 ﻿using System;
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using AutoOrganize.Library.Models;
 using AutoOrganize.Library.Services.Config;
 using AutoOrganize.Library.Services.Metadata.Models.Metadata;
 using AutoOrganize.Library.Services.Metadata.Models.Metadata.Movie;
 using AutoOrganize.Library.Services.Metadata.Models.Metadata.Tv;
+using AutoOrganize.Library.Services.NameParsers;
 using AutoOrganize.Library.Services.PathNameGenerators;
 using AutoOrganize.Library.Services.PathNameGenerators.Configs;
+using CommunityToolkit.Mvvm.ComponentModel;
 using ViewModelRegistrationGenerator;
 
 namespace AutoOrganize.ViewModels.SettingsViewModels;
@@ -15,8 +19,15 @@ namespace AutoOrganize.ViewModels.SettingsViewModels;
 public partial class FileNameSettingsViewModel : SettingsViewModelBase<FileNameGeneratorConfig>
 {
     private readonly IFileNameGenerator _fileNameGenerator;
+    private FileNameGeneratorConfig? _boundConfig;
+    private TvFileNameGenerationConfig? _boundTv;
+    private MovieFileNameGeneratorConfig? _boundMovie;
 
-    private SeriesMetadata PreviewSeresMetadata { get; set; }
+    private SourceFile PreviewEpisodeFile { get; set; }
+
+    private SourceFile PreviewMovieFile { get; set; }
+
+    private SeriesMetadata PreviewSeriesMetadata { get; set; }
 
     private SeasonMetadata PreviewSeasonMetadata { get; set; }
 
@@ -24,35 +35,107 @@ public partial class FileNameSettingsViewModel : SettingsViewModelBase<FileNameG
 
     private MovieMetadata PreviewMovieMetadata { get; set; }
 
-    public string TvSeriesGeneratorPatternPreview => _fileNameGenerator.GetTvSeriesFileName(PreviewSeresMetadata,
-        NewConfig.TvFileNameGenerationConfig.SeriesMetadataFolderPattern);
+    [ObservableProperty]
+    public partial FileNamePreview TvSeriesPreview { get; private set; }
 
-    public string TvSeasonGeneratorPatternPreview => _fileNameGenerator.GetTvSeasonFileName(PreviewSeasonMetadata,
-        NewConfig.TvFileNameGenerationConfig.SeasonMetadataFolderPattern);
+    [ObservableProperty]
+    public partial FileNamePreview TvSeasonPreview { get; private set; }
 
-    public string TvEpisodeGeneratorPatternPreview => _fileNameGenerator.GetTvEpisodeFileName("假设这是文件原名.mkv",
-        PreviewEpisodeMetadata,
-        NewConfig.TvFileNameGenerationConfig.EpisodeNamePattern);
+    [ObservableProperty]
+    public partial FileNamePreview TvEpisodePreview { get; private set; }
 
-    public string MovieFolderGeneratorPatternPreview => _fileNameGenerator.GetMovieFolderName(PreviewMovieMetadata,
-        NewConfig.MovieFileNameGeneratorConfig.MovieFolderPattern);
+    [ObservableProperty]
+    public partial FileNamePreview MovieFolderPreview { get; private set; }
 
-    public string MovieGeneratorPatternPreview => _fileNameGenerator.GetMovieFileName("假设这是文件原名.mkv",
-        PreviewMovieMetadata, NewConfig.MovieFileNameGeneratorConfig.MoviePattern);
+    [ObservableProperty]
+    public partial FileNamePreview MoviePreview { get; private set; }
 
-
-    public FileNameSettingsViewModel(IFileConfigManager configManager, IFileNameGenerator fileNameGenerator) :
-        base(configManager)
+    public FileNameSettingsViewModel(IFileConfigManager configManager, IFileNameGenerator fileNameGenerator,
+        INameParserService nameParser) : base(configManager)
     {
         _fileNameGenerator = fileNameGenerator;
-        InitPreviewMetadata();
-        RegisterEvents();
+        InitPreviewData(nameParser);
+        PropertyChanged += OnConfigChanged;
+        BindPreviews();
     }
 
-    [MemberNotNull(nameof(PreviewSeresMetadata), nameof(PreviewSeasonMetadata), nameof(PreviewEpisodeMetadata),
-        nameof(PreviewMovieMetadata))]
-    private void InitPreviewMetadata()
+    public override void ApplyConfig()
     {
+        if (TvSeriesPreview.HasError || TvSeasonPreview.HasError || TvEpisodePreview.HasError ||
+            MovieFolderPreview.HasError || MoviePreview.HasError)
+            return;
+
+        base.ApplyConfig();
+    }
+
+    private void BindPreviews()
+    {
+        if (_boundConfig is not null)
+            _boundConfig.PropertyChanged -= OnConfigChanged;
+        if (_boundTv is not null)
+            _boundTv.PropertyChanged -= OnPatternChanged;
+        if (_boundMovie is not null)
+            _boundMovie.PropertyChanged -= OnPatternChanged;
+
+        _boundConfig = NewConfig;
+        _boundTv = NewConfig.TvFileNameGenerationConfig;
+        _boundMovie = NewConfig.MovieFileNameGeneratorConfig;
+        _boundConfig.PropertyChanged += OnConfigChanged;
+        _boundTv.PropertyChanged += OnPatternChanged;
+        _boundMovie.PropertyChanged += OnPatternChanged;
+        UpdatePreviews();
+    }
+
+    private void OnConfigChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (sender != this || args.PropertyName == nameof(NewConfig))
+            BindPreviews();
+    }
+
+    private void OnPatternChanged(object? sender, PropertyChangedEventArgs args) =>
+        UpdatePreviews(args.PropertyName);
+
+    private void UpdatePreviews(string? propertyName = null)
+    {
+        var tv = NewConfig.TvFileNameGenerationConfig;
+        var movie = NewConfig.MovieFileNameGeneratorConfig;
+
+        if (propertyName is null or nameof(tv.SeriesMetadataFolderPattern))
+            TvSeriesPreview = CreatePreview(tv.SeriesMetadataFolderPattern,
+                pattern => _fileNameGenerator.GetTvSeriesFileName(PreviewSeriesMetadata, pattern));
+        if (propertyName is null or nameof(tv.SeasonMetadataFolderPattern))
+            TvSeasonPreview = CreatePreview(tv.SeasonMetadataFolderPattern,
+                pattern => _fileNameGenerator.GetTvSeasonFileName(PreviewSeasonMetadata, pattern));
+        if (propertyName is null or nameof(tv.EpisodeNamePattern))
+            TvEpisodePreview = CreatePreview(tv.EpisodeNamePattern,
+                pattern => _fileNameGenerator.GetTvEpisodeFileName(PreviewEpisodeFile, PreviewEpisodeMetadata, pattern));
+        if (propertyName is null or nameof(movie.MovieFolderPattern))
+            MovieFolderPreview = CreatePreview(movie.MovieFolderPattern,
+                pattern => _fileNameGenerator.GetMovieFolderName(PreviewMovieMetadata, pattern));
+        if (propertyName is null or nameof(movie.MoviePattern))
+            MoviePreview = CreatePreview(movie.MoviePattern,
+                pattern => _fileNameGenerator.GetMovieFileName(PreviewMovieFile, PreviewMovieMetadata, pattern));
+    }
+
+    private static FileNamePreview CreatePreview(string pattern, Func<string, string> generate)
+    {
+        try
+        {
+            return new FileNamePreview { Text = generate(pattern) };
+        }
+        catch (FormatException e)
+        {
+            return new FileNamePreview { Text = e.Message, HasError = true };
+        }
+    }
+
+    [MemberNotNull(nameof(PreviewEpisodeFile), nameof(PreviewMovieFile), nameof(PreviewSeriesMetadata),
+        nameof(PreviewSeasonMetadata), nameof(PreviewEpisodeMetadata), nameof(PreviewMovieMetadata))]
+    private void InitPreviewData(INameParserService nameParser)
+    {
+        PreviewEpisodeFile = nameParser.ParseTv("[字幕组] 假设这是文件原名 [01] [1080P] [HEVC].mkv").File;
+        PreviewMovieFile = nameParser.ParseMovie("[发行组] 假设这是文件原名 [1080P] [HEVC].mkv").File;
+
         PreviewEpisodeMetadata = new EpisodeMetadata
         {
             Name = "废部！",
@@ -72,7 +155,7 @@ public partial class FileNameSettingsViewModel : SettingsViewModelBase<FileNameG
         };
         PreviewSeasonMetadata.AddChild(PreviewEpisodeMetadata);
 
-        PreviewSeresMetadata = new SeriesMetadata
+        PreviewSeriesMetadata = new SeriesMetadata
         {
             Name = "轻音少女",
             Overview =
@@ -90,7 +173,7 @@ public partial class FileNameSettingsViewModel : SettingsViewModelBase<FileNameG
             Posters = null,
             Logos = null
         };
-        PreviewSeresMetadata.AddChild(PreviewSeasonMetadata);
+        PreviewSeriesMetadata.AddChild(PreviewSeasonMetadata);
 
         PreviewMovieMetadata = new MovieMetadata
         {
@@ -109,23 +192,36 @@ public partial class FileNameSettingsViewModel : SettingsViewModelBase<FileNameG
             Countries = [new RegionInfo("jp")]
         };
     }
+}
 
-    private void RegisterEvents()
+public readonly struct FileNamePreview : IEquatable<FileNamePreview>
+{
+    public required string Text { get; init; }
+
+    public bool HasError { get; init; }
+
+    public bool Equals(FileNamePreview other)
     {
-        NewConfig.TvFileNameGenerationConfig.SeriesMetadataFolderPatternChanged +=
-            _ => OnPropertyChanged(nameof(TvSeriesGeneratorPatternPreview));
+        return Text == other.Text && HasError == other.HasError;
+    }
 
-        NewConfig.TvFileNameGenerationConfig.SeasonMetadataFolderPatternChanged +=
-            _ => OnPropertyChanged(nameof(TvSeasonGeneratorPatternPreview));
+    public override bool Equals(object? obj)
+    {
+        return obj is FileNamePreview other && Equals(other);
+    }
 
-        NewConfig.TvFileNameGenerationConfig.EpisodeNamePatternChanged +=
-            _ => OnPropertyChanged(nameof(TvEpisodeGeneratorPatternPreview));
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(Text, HasError);
+    }
 
-        NewConfig.MovieFileNameGeneratorConfig.MoviePatternChanged +=
-            _ =>
-            {
-                OnPropertyChanged(nameof(MovieFolderGeneratorPatternPreview));
-                OnPropertyChanged(nameof(MovieGeneratorPatternPreview));
-            };
+    public static bool operator ==(FileNamePreview left, FileNamePreview right)
+    {
+        return left.Equals(right);
+    }
+
+    public static bool operator !=(FileNamePreview left, FileNamePreview right)
+    {
+        return !(left == right);
     }
 }
